@@ -118,7 +118,7 @@ namespace Minimal.App.BDDTests.Features.PurchaseOrders
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/PurchaseOrders/PurchaseOrder.feature.ndjson", 14);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/PurchaseOrders/PurchaseOrder.feature.ndjson", 15);
         }
         
         [global::NUnit.Framework.TestAttribute()]
@@ -388,13 +388,13 @@ namespace Minimal.App.BDDTests.Features.PurchaseOrders
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Deleting a purchase order removes it")]
-        public async global::System.Threading.Tasks.Task DeletingAPurchaseOrderRemovesIt()
+        [global::NUnit.Framework.DescriptionAttribute("Updating a cancelled purchase order returns 409")]
+        public async global::System.Threading.Tasks.Task UpdatingACancelledPurchaseOrderReturns409()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "7";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Deleting a purchase order removes it", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Updating a cancelled purchase order returns 409", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 49
@@ -411,37 +411,32 @@ namespace Minimal.App.BDDTests.Features.PurchaseOrders
   await this.FeatureBackgroundAsync();
 #line hidden
 #line 50
-    await testRunner.GivenAsync("a purchase order exists for customer \"Umbrella Corp\" with amount 75.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+    await testRunner.GivenAsync("a purchase order exists for customer \"Hooli Inc\" with amount 80.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 51
-    await testRunner.WhenAsync("I delete that purchase order", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.WhenAsync("I cancel that purchase order", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 52
-    await testRunner.ThenAsync("the response status is 200", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.AndAsync("I update that purchase order\'s amount to 500.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 53
-    await testRunner.WhenAsync("I get that purchase order", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.ThenAsync("the response status is 409", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 54
-    await testRunner.ThenAsync("the response status is 404", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.AndAsync("the response body carries a code naming the rule that refused", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Creating a purchase order rejects invalid input")]
-        [global::NUnit.Framework.TestCaseAttribute("", "100.00", "8", null)]
-        [global::NUnit.Framework.TestCaseAttribute("Acme Pte Ltd", "0", "9", null)]
-        [global::NUnit.Framework.TestCaseAttribute("Acme Pte Ltd", "-5", "10", null)]
-        public async global::System.Threading.Tasks.Task CreatingAPurchaseOrderRejectsInvalidInput(string customerName, string amount, string @__pickleIndex, string[] exampleTags)
+        [global::NUnit.Framework.DescriptionAttribute("Deleting a purchase order removes it")]
+        public async global::System.Threading.Tasks.Task DeletingAPurchaseOrderRemovesIt()
         {
-            string[] tagsOfScenario = exampleTags;
+            string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            argumentsOfScenario.Add("customerName", customerName);
-            argumentsOfScenario.Add("amount", amount);
-            string pickleIndex = @__pickleIndex;
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Creating a purchase order rejects invalid input", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string pickleIndex = "8";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Deleting a purchase order removes it", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 56
@@ -458,26 +453,40 @@ namespace Minimal.App.BDDTests.Features.PurchaseOrders
   await this.FeatureBackgroundAsync();
 #line hidden
 #line 57
-    await testRunner.WhenAsync(string.Format("I create a purchase order for customer \"{0}\" with amount {1}", customerName, amount), ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.GivenAsync("a purchase order exists for customer \"Umbrella Corp\" with amount 75.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 58
-    await testRunner.ThenAsync("the response status is 400", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.WhenAsync("I delete that purchase order", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 59
+    await testRunner.ThenAsync("the response status is 200", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 60
+    await testRunner.WhenAsync("I get that purchase order", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 61
+    await testRunner.ThenAsync("the response status is 404", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Creating a purchase order without an idempotency key is rejected")]
-        public async global::System.Threading.Tasks.Task CreatingAPurchaseOrderWithoutAnIdempotencyKeyIsRejected()
+        [global::NUnit.Framework.DescriptionAttribute("Creating a purchase order rejects invalid input")]
+        [global::NUnit.Framework.TestCaseAttribute("", "100.00", "9", null)]
+        [global::NUnit.Framework.TestCaseAttribute("Acme Pte Ltd", "0", "10", null)]
+        [global::NUnit.Framework.TestCaseAttribute("Acme Pte Ltd", "-5", "11", null)]
+        public async global::System.Threading.Tasks.Task CreatingAPurchaseOrderRejectsInvalidInput(string customerName, string amount, string @__pickleIndex, string[] exampleTags)
         {
-            string[] tagsOfScenario = ((string[])(null));
+            string[] tagsOfScenario = exampleTags;
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "11";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Creating a purchase order without an idempotency key is rejected", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            argumentsOfScenario.Add("customerName", customerName);
+            argumentsOfScenario.Add("amount", amount);
+            string pickleIndex = @__pickleIndex;
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Creating a purchase order rejects invalid input", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 66
+#line 63
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -490,11 +499,44 @@ namespace Minimal.App.BDDTests.Features.PurchaseOrders
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 67
+#line 64
+    await testRunner.WhenAsync(string.Format("I create a purchase order for customer \"{0}\" with amount {1}", customerName, amount), ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 65
+    await testRunner.ThenAsync("the response status is 400", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Creating a purchase order without an idempotency key is rejected")]
+        public async global::System.Threading.Tasks.Task CreatingAPurchaseOrderWithoutAnIdempotencyKeyIsRejected()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "12";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Creating a purchase order without an idempotency key is rejected", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 73
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 74
     await testRunner.WhenAsync("I create a purchase order for customer \"Acme Pte Ltd\" with amount 100.00 without " +
                         "an idempotency key", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 68
+#line 75
     await testRunner.ThenAsync("the request is rejected", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }

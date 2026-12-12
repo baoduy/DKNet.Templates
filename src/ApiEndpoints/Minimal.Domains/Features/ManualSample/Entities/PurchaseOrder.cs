@@ -1,4 +1,5 @@
 using DKNet.EfCore.DataAuthorization;
+using FluentResults;
 using Minimal.Domains.Share;
 
 namespace Minimal.Domains.Features.ManualSample.Entities;
@@ -70,16 +71,18 @@ public sealed class PurchaseOrder : AggregateRoot, IOwnedBy
 
     #region Methods
 
-    public void ChangeAmount(decimal amount, string userId)
+    public Result ChangeAmount(decimal amount, string userId)
     {
         Amount = amount;
         SetUpdatedBy(userId);
+        return Result.Ok();
     }
 
-    public void Cancel(string userId)
+    public Result Cancel(string userId)
     {
         Status = PurchaseOrderStatus.Cancelled;
         SetUpdatedBy(userId);
+        return Result.Ok();
     }
 
     #endregion

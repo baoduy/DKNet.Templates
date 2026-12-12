@@ -123,6 +123,39 @@ public sealed class PurchaseOrderActionsIntegrationTests(ApiFixture fixture) : I
         result.IsFailed.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task Update_ShouldFail_WhenOrderIsCancelled()
+    {
+        await fixture.ResetDatabaseAsync();
+        using var caller = CallerHttpContext.System(fixture.Services);
+        using var scope = fixture.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var repository = scope.ServiceProvider.GetRequiredService<IRepositorySpec>();
+
+        var order = new PurchaseOrder("Acme", 100m, "seed");
+        order.Cancel("seed");
+        await repository.AddAsync(order, CancellationToken.None);
+        await repository.SaveChangesAsync(CancellationToken.None);
+
+        var result = await bus.Send(new UpdatePurchaseOrderRequest
+        {
+            Id = order.Id,
+            Amount = 999.99m,
+            ByUser = "integration-test"
+        });
+
+        result.IsFailed.ShouldBeTrue();
+        var error = result.Errors.Single();
+        error.Message.ShouldBe($"The purchase order {order.Id} is already cancelled.");
+        error.Metadata["Code"].ShouldBe("precondition.purchase-order-already-cancelled");
+
+        using var readScope = fixture.CreateScope();
+        var persisted = await readScope.ServiceProvider.GetRequiredService<IRepositorySpec>()
+            .FirstOrDefaultAsync(new SpecGetPurchaseOrder(order.Id), CancellationToken.None);
+        persisted!.Amount.ShouldBe(100m);
+        persisted.UpdatedBy.ShouldBe("seed");
+    }
+
     #endregion
 
     #region Cancel
