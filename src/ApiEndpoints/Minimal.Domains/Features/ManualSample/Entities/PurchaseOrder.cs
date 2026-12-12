@@ -71,19 +71,37 @@ public sealed class PurchaseOrder : AggregateRoot, IOwnedBy
 
     #region Methods
 
+    /// <summary>
+    /// Changes the order amount. A cancelled order is closed: the call fails and writes nothing.
+    /// </summary>
     public Result ChangeAmount(decimal amount, string userId)
     {
+        if (Status == PurchaseOrderStatus.Cancelled)
+        {
+            return AlreadyCancelled();
+        }
+
         Amount = amount;
         SetUpdatedBy(userId);
         return Result.Ok();
     }
 
+    /// <summary>
+    /// Cancels the order. An order that is already cancelled fails the call and writes nothing.
+    /// </summary>
     public Result Cancel(string userId)
     {
+        if (Status == PurchaseOrderStatus.Cancelled)
+        {
+            return AlreadyCancelled();
+        }
+
         Status = PurchaseOrderStatus.Cancelled;
         SetUpdatedBy(userId);
         return Result.Ok();
     }
+
+    private Result AlreadyCancelled() => Result.Fail($"The purchase order {Id} is already cancelled.");
 
     #endregion
 }
