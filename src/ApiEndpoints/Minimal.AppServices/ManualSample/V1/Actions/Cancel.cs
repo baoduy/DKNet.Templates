@@ -1,7 +1,6 @@
 using DKNet.EfCore.Specifications.Extensions;
 using DKNet.EfCore.Specifications.Repositories;
 using Minimal.AppServices.ManualSample.V1.Specs;
-using Minimal.Domains.Features.ManualSample.Entities;
 
 namespace Minimal.AppServices.ManualSample.V1.Actions;
 
@@ -41,14 +40,13 @@ internal sealed class CancelPurchaseOrderCommandHandler(IRepositorySpec reposito
             return Result.Fail<PurchaseOrderDto>(new NotFoundError($"The purchase order {request.Id} was not found."));
         }
 
-        if (order.Status == PurchaseOrderStatus.Cancelled)
-        {
-            return Result.Fail<PurchaseOrderDto>(
-                new Error($"The purchase order {request.Id} is already cancelled.")
-                    .WithMetadata("Code", PreconditionCodes.PurchaseOrderAlreadyCancelled));
-        }
+        var changed = order.Cancel(request.ByUser);
 
-        order.Cancel(request.ByUser);
+        if (changed.IsFailed)
+        {
+            return Result.Fail<PurchaseOrderDto>(changed.Errors.Select(e =>
+                new Error(e.Message).WithMetadata("Code", PreconditionCodes.PurchaseOrderAlreadyCancelled)));
+        }
 
         return Result.Ok(mapper.Map<PurchaseOrderDto>(order));
     }

@@ -78,8 +78,9 @@ public class PurchaseOrderTests
     {
         var order = new PurchaseOrder("Acme Pte Ltd", 100m, "alice");
 
-        order.ChangeAmount(999.99m, "bob");
+        var result = order.ChangeAmount(999.99m, "bob");
 
+        result.IsSuccess.ShouldBeTrue();
         order.Amount.ShouldBe(999.99m);
         order.UpdatedBy.ShouldBe("bob");
     }
@@ -89,8 +90,39 @@ public class PurchaseOrderTests
     {
         var order = new PurchaseOrder("Acme Pte Ltd", 100m, "alice");
 
+        var result = order.Cancel("bob");
+
+        result.IsSuccess.ShouldBeTrue();
+        order.Status.ShouldBe(PurchaseOrderStatus.Cancelled);
+        order.UpdatedBy.ShouldBe("bob");
+    }
+
+    [Fact]
+    public void ChangeAmount_ShouldFail_WhenOrderIsCancelled()
+    {
+        var order = new PurchaseOrder("Acme Pte Ltd", 100m, "alice");
         order.Cancel("bob");
 
+        var result = order.ChangeAmount(999.99m, "carol");
+
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.Single().Message.ShouldBe($"The purchase order {order.Id} is already cancelled.");
+        order.Amount.ShouldBe(100m);
+        order.Status.ShouldBe(PurchaseOrderStatus.Cancelled);
+        order.UpdatedBy.ShouldBe("bob");
+    }
+
+    [Fact]
+    public void Cancel_ShouldFail_WhenAlreadyCancelled()
+    {
+        var order = new PurchaseOrder("Acme Pte Ltd", 100m, "alice");
+        order.Cancel("bob");
+
+        var result = order.Cancel("carol");
+
+        result.IsFailed.ShouldBeTrue();
+        result.Errors.Single().Message.ShouldBe($"The purchase order {order.Id} is already cancelled.");
+        order.Amount.ShouldBe(100m);
         order.Status.ShouldBe(PurchaseOrderStatus.Cancelled);
         order.UpdatedBy.ShouldBe("bob");
     }

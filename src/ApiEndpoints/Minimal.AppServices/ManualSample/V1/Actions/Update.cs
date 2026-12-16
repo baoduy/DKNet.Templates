@@ -56,7 +56,13 @@ internal sealed class UpdatePurchaseOrderCommandHandler(IRepositorySpec reposito
             return Result.Fail<PurchaseOrderDto>(new NotFoundError($"The purchase order {request.Id} was not found."));
         }
 
-        order.ChangeAmount(request.Amount, request.ByUser);
+        var changed = order.ChangeAmount(request.Amount, request.ByUser);
+
+        if (changed.IsFailed)
+        {
+            return Result.Fail<PurchaseOrderDto>(changed.Errors.Select(e =>
+                new Error(e.Message).WithMetadata("Code", PreconditionCodes.PurchaseOrderAlreadyCancelled)));
+        }
 
         return Result.Ok(mapper.Map<PurchaseOrderDto>(order));
     }

@@ -1,4 +1,5 @@
 using DKNet.EfCore.DataAuthorization;
+using FluentResults;
 using Minimal.Domains.Share;
 
 namespace Minimal.Domains.Features.ManualSample.Entities;
@@ -70,17 +71,37 @@ public sealed class PurchaseOrder : AggregateRoot, IOwnedBy
 
     #region Methods
 
-    public void ChangeAmount(decimal amount, string userId)
+    /// <summary>
+    /// Changes the order amount. A cancelled order is closed: the call fails and writes nothing.
+    /// </summary>
+    public Result ChangeAmount(decimal amount, string userId)
     {
+        if (Status == PurchaseOrderStatus.Cancelled)
+        {
+            return AlreadyCancelled();
+        }
+
         Amount = amount;
         SetUpdatedBy(userId);
+        return Result.Ok();
     }
 
-    public void Cancel(string userId)
+    /// <summary>
+    /// Cancels the order. An order that is already cancelled fails the call and writes nothing.
+    /// </summary>
+    public Result Cancel(string userId)
     {
+        if (Status == PurchaseOrderStatus.Cancelled)
+        {
+            return AlreadyCancelled();
+        }
+
         Status = PurchaseOrderStatus.Cancelled;
         SetUpdatedBy(userId);
+        return Result.Ok();
     }
+
+    private Result AlreadyCancelled() => Result.Fail($"The purchase order {Id} is already cancelled.");
 
     #endregion
 }
