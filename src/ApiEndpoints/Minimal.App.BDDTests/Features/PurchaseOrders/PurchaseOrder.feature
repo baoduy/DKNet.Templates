@@ -46,6 +46,13 @@ Feature: Purchase order lifecycle (manual sample)
     When I cancel that purchase order again
     Then the response status is 409
 
+  Scenario: Updating a cancelled purchase order returns 409
+    Given a purchase order exists for customer "Hooli Inc" with amount 80.00
+    When I cancel that purchase order
+    And I update that purchase order's amount to 500.00
+    Then the response status is 409
+    And the response body carries a code naming the rule that refused
+
   Scenario: Deleting a purchase order removes it
     Given a purchase order exists for customer "Umbrella Corp" with amount 75.00
     When I delete that purchase order
