@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minimal.Api.ApiEndpoints.AutomatedSample;
+using Minimal.Api.Configs.Auth;
 
 namespace Minimal.App.TestSupport;
 
@@ -29,6 +30,15 @@ public sealed class TestAuthHandler(
     public const string ScopesHeaderName = "X-Test-Scopes";
 
     /// <summary>
+    /// Request header carrying the caller's login name for one request. Overrides <see cref="CallerName" />
+    /// when present (DRK-2729 row 11: the acting user filled from the login).
+    /// </summary>
+    public const string NameHeaderName = "X-Test-Name";
+
+    /// <summary>Policy scheme <see cref="RegisterNameOverride" /> makes the default.</summary>
+    public const string NameOverrideSchemeName = "TestNameOverride";
+
+    /// <summary>
     /// Every <see cref="ProductScopes"/> entry, space-joined — keeps every pre-existing auth-on test
     /// passing without this header, and never needs updating by hand when a scope is added or removed.
     /// </summary>
@@ -46,10 +56,13 @@ public sealed class TestAuthHandler(
         var scopes = Request.Headers.TryGetValue(ScopesHeaderName, out var header) && !string.IsNullOrEmpty(header)
             ? header.ToString().Replace(',', ' ')
             : DefaultScopes;
+        var name = Request.Headers.TryGetValue(NameHeaderName, out var nameHeader) && !string.IsNullOrEmpty(nameHeader)
+            ? nameHeader.ToString()
+            : CallerName;
 
         var identity = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.Name, CallerName),
+                new Claim(ClaimTypes.Name, name),
                 new Claim(ClaimTypes.NameIdentifier, CallerProfileId.ToString()),
                 new Claim("scp", scopes)
             ],
@@ -65,4 +78,26 @@ public sealed class TestAuthHandler(
     public static void Register(IServiceCollection services) =>
         services.AddAuthentication(SchemeName)
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(SchemeName, _ => { });
+
+    /// <summary>
+    /// Keeps the host's own default scheme for every request, except one that carries <see cref="NameHeaderName" />:
+    /// that request is signed in through this scheme under the header's login name. Lets a suite that runs on the
+    /// demonstration identity (the BDD host) sign one request in under a chosen login name without changing the
+    /// identity every other request sees. Call from a test factory's <c>ConfigureTestServices</c> override.
+    /// </summary>
+    public static void RegisterNameOverride(IServiceCollection services)
+    {
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(SchemeName, _ => { })
+            .AddPolicyScheme(NameOverrideSchemeName, null, o => o.ForwardDefaultSelector = context =>
+                context.Request.Headers.ContainsKey(NameHeaderName)
+                    ? SchemeName
+                    : DemoAuthenticationHandler.SchemeName);
+        services.PostConfigure<AuthenticationOptions>(o =>
+        {
+            o.DefaultScheme = NameOverrideSchemeName;
+            o.DefaultAuthenticateScheme = NameOverrideSchemeName;
+            o.DefaultChallengeScheme = NameOverrideSchemeName;
+        });
+    }
 }

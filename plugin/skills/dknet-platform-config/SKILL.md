@@ -189,7 +189,7 @@ merged everything else).
   (`IPNetwork.Parse` CIDR ranges); both empty clears the seeded loopback trust and sets
   `ForwardedHeaders.None`, not merely an unmodified default. Must run before rate limiting, which
   partitions on the rewritten `RemoteIpAddress`.
-- **Security headers** (`Configs/SecurityHeadersConfig.cs`, package `OwaspHeaders.Core`) — writes
+- **Security headers** (`Configs/SecurityHeadersConfig.cs`, package `OwaspHeaders.Core` 11) — writes
   the OWASP set (`X-Frame-Options`, CSP, `X-Content-Type-Options`, `Referrer-Policy`,
   `Cache-Control`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection`,
   `Cross-Origin-Resource-Policy`) via `Response.OnStarting`, so it survives `Response.Clear()` in
@@ -222,7 +222,12 @@ merged everything else).
   `UseAuthorization()` — with `RequireAuthorization` off, `/healthz/detail` is anonymous too.
   `HealthCheckHandler` is a template stub that always reports healthy; replace it for a real
   readiness check.
-- **OpenAPI/Scalar** (`Configs/Swagger/SwaggerConfig.cs`) — document + UI at `/docs`
+- **Input-safety guard** (`Configs/FluentValidationConfig.cs`, package `DKNet.FluentValidation.Extensions`
+  13.5.0) — `AddInputSafetyGuard(typeof(AppSetup).Assembly)`, called right after
+  `AddValidatorsFromAssembly`, guards every request marked `[InputSafetyGuard]`: script markup →
+  `400 input.script-markup`, SQL statement text → `400 input.sql-pattern`. No `FeatureManagement`
+  flag gates it. Marking, exempting and the per-request SQL switch: [Input-safety guard](#input-safety-guard) below.
+- **OpenAPI/Scalar** (`Configs/Swagger/SwaggerConfig.cs`, package `Scalar.AspNetCore` 3) — document + UI at `/docs`
   (`SwaggerConfig.DocsPath`), gated on `EnableSwagger`. Outside `Development`, both require
   authorization independent of `EnableSwagger` — but again only enforceable while `AuthConfig` is
   wired. Health routes are hand-described into the OpenAPI document (`MapHealthChecks` leaves no
@@ -255,6 +260,60 @@ merged everything else).
   detail in `dknet-crud`.
 - **Auth and ownership** — see `dknet-auth-and-ownership` for `AuthConfig`/`DemoAuthConfig`, scope
   policies, `[FromClaim]`, and `IDataOwnerProvider`/`ICurrentUserProvider`.
+
+## Input-safety guard
+
+Caller text — a name, a filter, a note — goes through the input-safety guard from
+`DKNet.FluentValidation.Extensions` (13.5.0, a global using in `<YourApp>.AppServices`). It is
+registered once, right after the validator scan, in `<YourApp>.Api/Configs/FluentValidationConfig.cs`:
+
+```csharp
+builder.Services.AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true);
+// After AddValidatorsFromAssembly, so the guard wraps the validators registered above.
+builder.Services.AddInputSafetyGuard(typeof(AppSetup).Assembly);
+```
+
+Keep that order: a validator registered for a marked type after `AddInputSafetyGuard` replaces the
+guard instead of joining it.
+
+**Mark a request** with `[InputSafetyGuard]`. The guard then checks every string on it (nested
+objects, lists, dictionaries included) and refuses script markup with `400 input.script-markup` and
+SQL statement text with `400 input.sql-pattern`, before the request's own validators run; both sets
+of failures come back in one response. The request needs no validator of its own.
+
+```csharp
+[InputSafetyGuard]
+public sealed record CreatePurchaseOrderRequest : Fluents.Requests.IWitResponse<PurchaseOrderDto>
+{
+    [FromClaim(ClaimTypes.Name)]
+    [InputSafetyExempt]            // filled from the login name, not caller text
+    public string? ByUser { get; set; }
+
+    [Required]
+    public string CustomerName { get; set; } = null!;
+    // ...
+}
+```
+
+- **Generated request** (`mode=auto`): it has no source file to mark. Declare a `partial` of it in
+  the generator's namespace, `<YourApp>.AppServices.Crud`:
+
+  ```csharp
+  namespace <YourApp>.AppServices.Crud;
+
+  [InputSafetyGuard]
+  public sealed partial record CreateProductRequest;
+  ```
+
+- **Exempt one field:** `[InputSafetyExempt]` on the property skips it and everything under it.
+- **SQL check off for one request:** `[InputSafetyGuard(CheckSqlPatterns = false)]` checks script
+  markup only. Use it where the text is free prose — the SQL check refuses ordinary sentences such
+  as `Please select one from the list`.
+- **One field, one rule:** `NoUnsafeCharacters()` refuses control, zero-width, byte-order-mark and
+  bidi-override characters (`input.unsafe-characters`), as `CreatePurchaseOrderCommandValidator`
+  does on `CustomerName`: `RuleFor(a => a.CustomerName).NotEmpty().Length(1, 200).NoUnsafeCharacters();`.
+  `NoScriptMarkup()`, `NoSqlInjectionPatterns()`, `ValidIdentifier()`, `OneOf(...)`,
+  `IsoCountryCode()` and `E164Phone()` follow the same shape; each lets an empty value pass.
 
 ## Launch-time jobs
 

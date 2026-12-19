@@ -16,6 +16,7 @@ solution renames them to `<YourApp>.*`. For the configuration keys these seams r
 | HTTP route group | `IEndpointConfig` | `Minimal.Api/ApiEndpoints/<Feature>/` | Assembly scan by `UseEndpointConfigs` |
 | Command / query | `Fluents.Requests.*` / `Fluents.Queries.*` | `Minimal.AppServices/<Feature>/V1/` | `AutoDeclareFrom` on the in-memory bus |
 | Request validation | `AbstractValidator<TRequest>` | next to the request | `AddValidatorsFromAssembly` |
+| Input-safety guard | `[InputSafetyGuard]` on the request type | on the request | `AddInputSafetyGuard` |
 | Domain event consumer | `Fluents.EventsConsumers.IHandler<TEvent>` | `AppServices` or `Infra` | `AddServicesFromAssembly` |
 | Query filter | `Specification<TEntity>` | `Minimal.AppServices/<Feature>/V1/Specs/` | Constructed by the handler |
 | EF Core mapping | `IEntityTypeConfiguration<T>` | `Minimal.Infra/Features/<Feature>/Mappers/` | `UseAutoConfigModel` |
@@ -96,7 +97,16 @@ in the `Minimal.AppServices` assembly, internal types included:
 
 ```csharp
 builder.Services.AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true);
+// After AddValidatorsFromAssembly, so the guard wraps the validators registered above.
+builder.Services.AddInputSafetyGuard(typeof(AppSetup).Assembly);
 ```
+
+The second call registers the input-safety guard for every request type in that assembly marked
+`[InputSafetyGuard]`: the guard checks the request's strings first, then runs the validators the scan
+registered for it, and returns both sets of failures in one `400`. Keep it after the scan — a
+validator registered for a marked type after `AddInputSafetyGuard` replaces the guard instead of
+joining it. Marking a request, exempting a field and turning the SQL check off:
+[`api-pipeline.md`](api-pipeline.md#input-safety-guard).
 
 Two constraints come with the convention:
 

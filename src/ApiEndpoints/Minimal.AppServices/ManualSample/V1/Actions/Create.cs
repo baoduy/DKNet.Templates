@@ -6,8 +6,10 @@ using Minimal.Domains.Features.ManualSample.Entities;
 namespace Minimal.AppServices.ManualSample.V1.Actions;
 
 /// <summary>
-/// Command to create a new purchase order.
+/// Command to create a new purchase order. <see cref="InputSafetyGuardAttribute" /> refuses script markup and
+/// SQL statement text in every caller-supplied string.
 /// </summary>
+[InputSafetyGuard]
 public sealed record CreatePurchaseOrderRequest : Fluents.Requests.IWitResponse<PurchaseOrderDto>
 {
     #region Properties
@@ -15,9 +17,11 @@ public sealed record CreatePurchaseOrderRequest : Fluents.Requests.IWitResponse<
     /// <summary>
     /// Gets or sets the identity of the acting user. Overwritten by <c>AddContextualRequestPopulation</c> from
     /// the caller's <see cref="ClaimTypes.Name" /> claim before validation and before the handler runs — a
-    /// payload value is never trusted (R1).
+    /// payload value is never trusted (R1). Exempt from the input-safety guard: the value is the login name, not
+    /// caller text.
     /// </summary>
     [FromClaim(ClaimTypes.Name)]
+    [InputSafetyExempt]
     public string? ByUser { get; set; }
 
     [Required]
@@ -35,7 +39,7 @@ internal sealed class CreatePurchaseOrderCommandValidator : AbstractValidator<Cr
 
     public CreatePurchaseOrderCommandValidator()
     {
-        RuleFor(a => a.CustomerName).NotEmpty().Length(1, 200);
+        RuleFor(a => a.CustomerName).NotEmpty().Length(1, 200).NoUnsafeCharacters();
         RuleFor(a => a.Amount).GreaterThan(0);
     }
 

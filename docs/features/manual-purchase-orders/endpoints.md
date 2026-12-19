@@ -32,13 +32,15 @@ Creates a purchase order for a customer and amount.
 - **Idempotency:** required. Send `X-Idempotency-Key: {Guid}`. A new key runs the create and caches
   the response; a replayed key is refused with `409 Conflict` — this deployment does **not** replay
   the original `201` body (`ConflictHandling = ConflictResponse` in `Minimal.Api/Configs/AppConfig.cs`).
-  A request with no key, or an invalid one, is refused with `400` before anything else runs.
+  A request with no key, or an invalid one, is refused with `400` before the handler runs. Validation,
+  the input-safety guard included, runs first: a body that fails it answers with its validation `400`
+  even when the key is missing.
 - **Concurrency:** not applicable — this route only inserts a new row.
 - **Request:**
 
   | Field | Type | Required | Rules | From |
   |---|---|---|---|---|
-  | `customerName` | string | yes | 1–200 characters | body |
+  | `customerName` | string | yes | 1–200 characters; no script markup, SQL statement text or unsafe characters | body |
   | `amount` | decimal | yes | greater than 0 | body |
   | `X-Idempotency-Key` | GUID | yes | — | header |
 
@@ -53,6 +55,9 @@ Creates a purchase order for a customer and amount.
   | Status | Code | When |
   |---|---|---|
   | `400` | `NotEmptyValidator` / `LengthValidator` / `GreaterThanValidator` | `customerName` empty/too long, or `amount` not greater than 0 |
+  | `400` | `input.script-markup` | `customerName` holds script markup, such as `<script>alert(1)</script>` |
+  | `400` | `input.sql-pattern` | `customerName` holds SQL statement text — ordinary prose can match too: `Please select one from the list` is refused |
+  | `400` | `input.unsafe-characters` | `customerName` holds a control character (tab, line feed and carriage return excepted), a zero-width character, a byte-order mark or a bidi-override character |
   | `400` | — | `X-Idempotency-Key` header missing or invalid |
   | `400` | — | the acting-user claim did not resolve |
   | `403` | — | authenticated, but no ownership key resolved; no row is persisted |
@@ -73,6 +78,12 @@ Creates a purchase order for a customer and amount.
   {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.10","title":"Conflict","status":409,"detail":"The request with the same idempotent key `4581D150-D72F-4384-AE88-D6E0341B743D` has already been processed.","traceId":"0HNPJ3KIFAEFQ:00000001"}
   ```
 
+  A customer name the input-safety guard refuses:
+
+  ```json
+  {"type":"BadRequest","title":"Error","status":400,"errors":[{"message":"The value must not contain script markup.","code":"input.script-markup","field":"CustomerName"}],"traceId":"0HNQTVI0DQ0CI:00000001","code":"input.script-markup"}
+  ```
+
   A validation failure (empty name, zero amount):
 
   ```json
@@ -91,7 +102,7 @@ orders.
   |---|---|---|---|---|
   | `pageIndex` | int | no | `> 0`; defaults to `1` when omitted | query |
   | `pageSize` | int | no | `1`–`100`; defaults to `20` when omitted | query |
-  | `customerName` | string | no | exact match, case-sensitive — not a "contains" search | query |
+  | `customerName` | string | no | exact match, case-sensitive — not a "contains" search; no script markup or SQL statement text | query |
 
 - **Response:** `200 OK` — a bare JSON array of orders, **with no paging envelope** (no total count,
   no "has next page"):
@@ -109,6 +120,8 @@ orders.
   |---|---|---|
   | `400` | `InclusiveBetweenValidator` | `pageSize` outside `1`–`100` |
   | `400` | `GreaterThanValidator` | `pageIndex` `<= 0` |
+  | `400` | `input.script-markup` | the `customerName` filter holds script markup |
+  | `400` | `input.sql-pattern` | the `customerName` filter holds SQL statement text |
 
 - **Example:**
 
@@ -118,6 +131,16 @@ orders.
 
   ```json
   [{"id":"6e6f4d3c-1b7e-4c7a-9f1d-8a2b5c6d7e01","customerName":"Acme Pte Ltd","amount":1250.00,"status":"placed","createdBy":"System"}]
+  ```
+
+  A filter the input-safety guard refuses:
+
+  ```bash
+  curl -i "http://localhost:5000/v1/purchase-orders?CustomerName=DROP%20TABLE%20Customers"
+  ```
+
+  ```json
+  {"type":"BadRequest","title":"Error","status":400,"errors":[{"message":"The value must not contain an SQL-injection pattern.","code":"input.sql-pattern","field":"CustomerName"}],"traceId":"0HNQTVI0DQ0CM:00000001","code":"input.sql-pattern"}
   ```
 
 ### `GET /{id}`
@@ -251,6 +274,13 @@ request:
 - A refusal from the idempotency filter itself (missing/invalid key, or a replayed key) answers the
   plain RFC 9110 problem shape instead: `{"type","title","status","detail","traceId"}` — no `errors`
   array, no `code`.
+
+**Input safety:** `POST /` and `GET /` run the input-safety guard (see
+[API Request Pipeline](../../api-pipeline.md#input-safety-guard)). It refuses script markup and SQL
+statement text in caller text with `400` and the codes `input.script-markup` and
+`input.sql-pattern`; the error message never repeats the refused value. The acting user `byUser` is
+exempt — the server fills it from the login. `PUT /{id}`, `POST /{id}/cancel` and `DELETE /{id}` carry
+no caller text and are not guarded.
 
 **Paging:** `pageIndex` defaults to `1`, `pageSize` to `20`, capped at `100`; both are validated, not
 clamped — an out-of-range value is a `400`, not a silently adjusted page. The list response is a bare

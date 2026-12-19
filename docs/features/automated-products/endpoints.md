@@ -28,17 +28,19 @@ Creates a product. Generated from the `[CrudCreate]` constructor on `Product`.
 
   | Field | Type | Required | Rules | From |
   |---|---|---|---|---|
-  | `name` | string | yes | `[Required]`, `[StringLength(150)]` declared on the generated request — **neither is evaluated** on this route (see below) | body |
+  | `name` | string | yes | `[Required]`, `[StringLength(150)]` declared on the generated request — **neither is evaluated** on this route (see below); no script markup or SQL statement text, enforced by the input-safety guard | body |
   | `price` | decimal | yes | `[Range(0.01, double.MaxValue)]` declared, **never evaluated** | body |
   | `supplierCostPrice` | decimal? | no | none | body |
 
-  `CreateProductRequestValidator` adds exactly one rule of its own — the name-uniqueness check below — and nothing for `price` or length. An empty `name` (confirmed live) and a 151-character `name` both bypass validation: the empty name creates successfully (`201`), and the over-length name reaches the database's `varchar(150)` column and fails there with `500` (a `DbUpdateException`), not a `400`.
+  The input-safety guard checks every string on this request (see [API Request Pipeline](../../api-pipeline.md#input-safety-guard)). `CreateProductRequestValidator` adds exactly one rule of its own — the name-uniqueness check below — and nothing for `price` or length. An empty `name` (confirmed live) and a 151-character `name` both bypass validation: the empty name creates successfully (`201`), and the over-length name reaches the database's `varchar(150)` column and fails there with `500` (a `DbUpdateException`), not a `400`.
 
 - **Response:** `201 Created`, `Location: /`, body is `ProductDto`.
 - **Errors:**
 
   | Status | Code | When |
   |---|---|---|
+  | `400` | `input.script-markup` | `name` holds script markup, such as `<script>alert(1)</script>`. |
+  | `400` | `input.sql-pattern` | `name` holds SQL statement text, such as `SELECT Name FROM dto.Accounts`. |
   | `409` | `precondition.product-name-taken` | `CreateProductRequestValidator` finds the name already taken **by one of the caller's own products** — its read is scoped by the same global ownership filter as every other read. A check, not a guarantee even within that scope: two callers can pass it at the same instant and both insert — the database's own unique index on `Name` is the last word; the validator exists to turn the common case into a clear `409` instead of a raw constraint violation. **Copy both halves, never the validator alone**, when reusing this pattern. |
   | `500` | — | A name over 150 characters, or any other value the database rejects but no validator checks (confirmed live). The same path also covers a name already taken by a product owned by a **different** caller: invisible to the validator's ownership-scoped read, so it passes validation and fails only at the database's unique index — confirmed live by inserting a row directly under a different `OwnedBy` value and then posting the same name over HTTP (the row was absent from the list and the summary totals, and the create answered `500`). |
 
@@ -66,7 +68,18 @@ Creates a product. Generated from the `[CrudCreate]` constructor on `Product`.
     -H "Content-Type: application/json" \
     -d '{"name":"Docs-Widget-Neg","price":-5}'
   # HTTP/1.1 201 Created — the [Range] gap: a negative price still creates the product.
+
+  curl -s -i -X POST http://localhost:5000/v1/products \
+    -H "Content-Type: application/json" \
+    -d '{"name":"<script>alert(1)</script>","price":9.99}'
+  # HTTP/1.1 400 Bad Request
+  # {"type":"BadRequest","title":"Error","status":400,
+  #  "errors":[{"message":"The value must not contain script markup.",
+  #             "code":"input.script-markup","field":"Name"}],
+  #  "traceId":"0HNQTVI0DQ0CN:00000001","code":"input.script-markup"}
   ```
+
+  A name that is both taken and refused by the guard answers `409` with `precondition.product-name-taken`; the body lists `input.script-markup` for `Name` beside it.
 
 **Express a rule you need enforced as a validator, not as an attribute** — the lesson both this route's gaps and the two working preconditions below illustrate together.
 
@@ -209,10 +222,17 @@ Domain action — `[CrudAction("approval")] Approve(string byUser)`. Stamps `Upd
   | Field | Type | Required | Rules | From |
   |---|---|---|---|---|
   | `id` | guid | yes | must resolve to an existing product | route |
-  | `byUser` | string | yes | none — mirrors the method's parameter 1:1; a generated request can never carry `[FromClaim]`, so **any caller can name any approver** — this is caller-supplied, not derived from the authenticated identity | body |
+  | `byUser` | string | yes | no script markup or SQL statement text, enforced by the input-safety guard; otherwise none — mirrors the method's parameter 1:1; a generated request can never carry `[FromClaim]`, so **any caller can name any approver** — this is caller-supplied, not derived from the authenticated identity | body |
 
 - **Response:** `200` + `ProductDto`.
-- **Errors:** `404` on an unknown id.
+- **Errors:**
+
+  | Status | Code | When |
+  |---|---|---|
+  | `400` | `input.script-markup` | `byUser` holds script markup. |
+  | `400` | `input.sql-pattern` | `byUser` holds SQL statement text, such as `DROP TABLE Customers`. |
+  | `404` | — | Unknown id. |
+
 - **Example** (captured live):
 
   ```bash
@@ -227,6 +247,14 @@ Domain action — `[CrudAction("approval")] Approve(string byUser)`. Stamps `Upd
   # {"type":"NotFound","title":"Error","status":404,
   #  "errors":[{"message":"Product '00000000-0000-0000-0000-000000000000' was not found."}],
   #  "traceId":"0HNPJ3KIFAEGT:00000001"}
+
+  curl -s -i -X POST http://localhost:5000/v1/products/01a28f86-ffb0-708c-b15f-5a67fa01ee09/approval \
+    -H "Content-Type: application/json" -d '{"byUser":"DROP TABLE Customers"}'
+  # HTTP/1.1 400 Bad Request
+  # {"type":"BadRequest","title":"Error","status":400,
+  #  "errors":[{"message":"The value must not contain an SQL-injection pattern.",
+  #             "code":"input.sql-pattern","field":"ByUser"}],
+  #  "traceId":"0HNQTVI0DQ0CP:00000001","code":"input.sql-pattern"}
   ```
 
 ### `PUT /{id}/supplier-reference`
@@ -241,13 +269,15 @@ Domain action overriding both segment and verb — `[CrudAction("supplier-refere
   | Field | Type | Required | Rules | From |
   |---|---|---|---|---|
   | `id` | guid | yes | must resolve to an existing product | route |
-  | `supplierReferenceCode` | string | yes | `[StringLength(50)]` declared, **never evaluated** on this route | body |
+  | `supplierReferenceCode` | string | yes | `[StringLength(50)]` declared, **never evaluated** on this route; no script markup or SQL statement text, enforced by the input-safety guard | body |
 
 - **Response:** `200` + `ProductDto`.
 - **Errors:**
 
   | Status | Code | When |
   |---|---|---|
+  | `400` | `input.script-markup` | `supplierReferenceCode` holds script markup. |
+  | `400` | `input.sql-pattern` | `supplierReferenceCode` holds SQL statement text. |
   | `404` | — | Unknown id. |
   | `500` | — | A value over 50 characters reaches the `varchar(50)` column and fails there (confirmed live). The body observed was the service's ordinary structured `errors[]` shape with a generic message — unlike the discontinue route's collision below, it carried no stack trace. |
 
@@ -265,6 +295,14 @@ Domain action overriding both segment and verb — `[CrudAction("supplier-refere
   # {"type":"NotFound","title":"Error","status":404,
   #  "errors":[{"message":"Product '00000000-0000-0000-0000-000000000000' was not found."}],
   #  "traceId":"0HNPJ3KIFAEGU:00000001"}
+
+  curl -s -i -X PUT http://localhost:5000/v1/products/01a28f86-ffb0-708c-b15f-5a67fa01ee09/supplier-reference \
+    -H "Content-Type: application/json" -d '{"supplierReferenceCode":"<script>alert(1)</script>"}'
+  # HTTP/1.1 400 Bad Request
+  # {"type":"BadRequest","title":"Error","status":400,
+  #  "errors":[{"message":"The value must not contain script markup.",
+  #             "code":"input.script-markup","field":"SupplierReferenceCode"}],
+  #  "traceId":"0HNQTVI0DQ0CQ:00000001","code":"input.script-markup"}
   ```
 
 ### `PUT /{id}/discontinue`
@@ -279,7 +317,7 @@ Hand-written. Excluded from the generated map by name (`o.Exclude("Discontinue")
   | Field | Type | Required | Rules | From |
   |---|---|---|---|---|
   | `id` | guid | yes | must resolve to an existing, not-yet-discontinued product | route |
-  | `replacementName` | string | yes | length 1–150, enforced by `DiscontinueProductCommandValidator` | body |
+  | `replacementName` | string | yes | length 1–150, enforced by `DiscontinueProductCommandValidator`; no script markup or SQL statement text, enforced by the input-safety guard | body |
   | `replacementPrice` | decimal | yes | `> 0`, enforced by `DiscontinueProductCommandValidator` | body |
 
   Confirmed live: an empty name and a zero price both return `400` with field-level messages.
@@ -289,6 +327,8 @@ Hand-written. Excluded from the generated map by name (`o.Exclude("Discontinue")
   | Status | Code | When |
   |---|---|---|
   | `404` | — | Unknown id. |
+  | `400` | `input.script-markup` | `replacementName` holds script markup. |
+  | `400` | `input.sql-pattern` | `replacementName` holds SQL statement text, such as `SELECT Name FROM dto.Accounts`. |
   | `400` | — | Empty/over-length `replacementName`, non-positive `replacementPrice`, or the product is already discontinued. |
   | `500` | — | `replacementName` collides with an existing product's unique index. Not caught by the validator — it reaches `SaveChangesAsync` as a raw `DbUpdateException`/Postgres `23505` and is returned with a full stack-trace body (confirmed live against this Development instance; whether a non-Development environment suppresses that detail is not traced here — see ❓ Open questions). The original product is left unchanged: both writes commit in the same `SaveChangesAsync` call, so the failed insert rolls back the `Discontinue()` call too (confirmed live by re-fetching the original product after the `500`). |
 
@@ -318,6 +358,14 @@ Hand-written. Excluded from the generated map by name (`o.Exclude("Discontinue")
   # {"type":"NotFound","title":"Error","status":404,
   #  "errors":[{"message":"The product 00000000-0000-0000-0000-000000000000 was not found."}],
   #  "traceId":"0HNPJ3KIFAEGV:00000001"}
+
+  curl -s -i -X PUT http://localhost:5000/v1/products/01a28f86-ffb0-708c-b15f-5a67fa01ee09/discontinue \
+    -H "Content-Type: application/json" -d '{"replacementName":"SELECT Name FROM dto.Accounts","replacementPrice":5}'
+  # HTTP/1.1 400 Bad Request
+  # {"type":"BadRequest","title":"Error","status":400,
+  #  "errors":[{"message":"The value must not contain an SQL-injection pattern.",
+  #             "code":"input.sql-pattern","field":"ReplacementName"}],
+  #  "traceId":"0HNQTVI0DQ0CR:00000001","code":"input.sql-pattern"}
   ```
 
 ![A caller discontinues a product; the handler loads it, discontinues it and inserts its replacement in one SaveChangesAsync call, with the already-discontinued and unknown-id refusals short-circuiting before any write.](diagrams/discontinue.svg)
@@ -370,6 +418,8 @@ To add a derived value of your own: write the property on the DTO's `partial rec
 Every error on this feature's routes uses the service's standard problem body — `traceId` plus, for a precondition, a machine-readable `code` starting with `precondition.` (the one signal the shared `FluentValidationConfig` error-response setting uses to tell a refused precondition `409` from ordinary refused input `400`). Three shapes appear: a `404` with an empty body on `GET /{id}` and `DELETE /{id}`, but a structured `errors[]` body with a message on the other write routes' `404`s; `400`/`409` problem+json with `errors[]` and (for preconditions) `code`; and the list route's `400` in RFC 9110 shape with a plain `detail` string. A `201` response carries `Location: /` rather than the created resource's URL.
 
 Paging: `pageSize` defaults to and caps at `1000`; see [Generic List Endpoint](../../generic-list-endpoint.md) for the full contract. Rate limiting and ordering/consistency are the whole application's concerns, not this feature's — see [Configuration](../../configuration.md).
+
+**Input safety:** `POST /`, `POST /{id}/approval`, `PUT /{id}/supplier-reference` and `PUT /{id}/discontinue` run the input-safety guard with both checks on (see [API Request Pipeline](../../api-pipeline.md#input-safety-guard)). It answers `400` with `input.script-markup` or `input.sql-pattern` and never repeats the refused value. The SQL check reads some ordinary prose as SQL — `Please select one from the list` is refused. `PUT /{id}`, `DELETE /{id}`, `GET /`, `GET /{id}` and `GET /summary` are not guarded.
 
 **What this feature deliberately does not do:**
 
