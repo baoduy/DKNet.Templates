@@ -26,7 +26,7 @@ Where an environment overlay relaxes it, the row says so. Full flag matrix:
 | 10 | Authentication / authorization | `FeatureManagement:RequireAuthorization` = `true` (`false` in Development/Testing) |
 | 11 | OpenAPI/Scalar mapping | `EnableSwagger` = `false` |
 | 12 | `[FromClaim]` population (endpoint filter) | — |
-| 13 | FluentValidation auto-validation (endpoint filter) | — |
+| 13 | FluentValidation auto-validation (endpoint filter), with the [input-safety guard](#input-safety-guard) first on a marked request | guard on for the six sample requests marked `[InputSafetyGuard]` |
 | 14 | Idempotency on POST (endpoint filter) | opt-in per route |
 | 15 | Handler | — |
 
@@ -56,7 +56,7 @@ result is serialized — see
 **API versioning** is absent from the table because it is not a middleware. It shapes the route
 template when the group is registered — see [API versioning](#api-versioning) below.
 
-![Workflow diagram of the request pipeline: a request passes the edge middleware that applies forwarded headers, security response headers and CORS, then routing with the request bounds and the rate limiter, then authentication with its default-deny fallback, then the endpoint filters that populate FromClaim members and run FluentValidation, and finally the handler; opt-in routes take a detour through the idempotency filter, and each stage has its own short-circuit response — 413 for an oversized body, 429 or 504, 401 or 403, 400, and the 500 problem+json the library's error handler writes.](diagrams/templates-request-pipeline.svg)
+![Workflow diagram of the request pipeline: a request passes the edge middleware that applies forwarded headers, security response headers and CORS, then routing with the request bounds and the rate limiter, then authentication with its default-deny fallback, then the endpoint filters that populate FromClaim members and run FluentValidation, with the input-safety guard first on a marked request, and finally the handler; opt-in routes pass the idempotency filter after validation, and each stage has its own short-circuit response — 413 for an oversized body, 429 or 504, 401 or 403, 400 for an input.* guard code or a failed rule, and the 500 problem+json the library's error handler writes.](diagrams/templates-request-pipeline.svg)
 
 ## Forwarded headers
 
@@ -88,7 +88,7 @@ Keys: [`configuration.md`](configuration.md#security).
 ## Security response headers
 
 `Minimal.Api/Configs/SecurityHeadersConfig.cs` (`FeatureManagement:EnableSecurityHeaders`, default
-`true`, `false` in the `Development` overlay) adds the `OwaspHeaders.Core` header set:
+`true`, `false` in the `Development` overlay) adds the `OwaspHeaders.Core` (version 11) header set:
 `X-Frame-Options`, `X-Content-Type-Options`, a default `Content-Security-Policy`,
 `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy`, `Cache-Control`, `X-XSS-Protection` and
 `Cross-Origin-Resource-Policy`.
@@ -377,6 +377,128 @@ request (`CreateProductRequestValidator`, `DeleteProductRequestValidator`) there
 generated handler and may read stored data through `IRepositorySpec` to refuse; both of those answer
 `409`. This is unrelated to the forwarded-DataAnnotations gap described in
 [`docs/samples/manual-vs-automated.md`](samples/manual-vs-automated.md).
+
+## Input-safety guard
+
+The guard comes from `DKNet.FluentValidation.Extensions` (13.5.0). It refuses caller text that holds
+script markup or SQL statement text before any handler sees it. It is not a middleware: it is a
+FluentValidation validator, so it runs inside the auto-validation filter above and answers with the
+same `400` body.
+
+### What it refuses
+
+On a request type marked `[InputSafetyGuard]`, the guard checks every string the request carries —
+nested objects, list and array elements, dictionary keys and values included:
+
+| Check | Error code | Example of a refused value |
+|---|---|---|
+| Script markup | `input.script-markup` | `<script>alert(1)</script>` |
+| SQL statement text — on unless the request turns it off | `input.sql-pattern` | `DROP TABLE Customers`, `SELECT Name FROM dto.Accounts` |
+| Nesting deeper than 16 levels | `input.too-deep` | — |
+
+The SQL check reads ordinary English as SQL too: `Please select one from the list` is refused with
+`input.sql-pattern`. That is the cost the samples accept. Turn the check off on a request whose text
+can be free prose (see below).
+
+The error message is fixed per code and never repeats the refused value. Each failure names the
+field in `field`. The guard's failures and the request's own validator failures come back together
+in one `errors` array, the guard's first:
+
+```json
+{"type":"BadRequest","title":"Error","status":400,"errors":[{"message":"The value must not contain script markup.","code":"input.script-markup","field":"CustomerName"}],"traceId":"0HNQTVI0DQ0CI:00000001","code":"input.script-markup"}
+```
+
+A precondition failure still wins the status. Creating a product whose name is both taken and holds
+script markup answers `409` with `precondition.product-name-taken`, and the body also lists
+`input.script-markup` for the name.
+
+### The six guarded sample requests
+
+| Request | Route | Fields the guard checks |
+|---|---|---|
+| `CreatePurchaseOrderRequest` | `POST /v1/purchase-orders` | `customerName` (`byUser` is exempt) |
+| `ListPurchaseOrdersQuery` | `GET /v1/purchase-orders` | the `customerName` filter |
+| `CreateProductRequest` | `POST /v1/products` | `name` |
+| `ApproveProductRequest` | `POST /v1/products/{id}/approval` | `byUser` |
+| `AssignSupplierReferenceProductRequest` | `PUT /v1/products/{id}/supplier-reference` | `supplierReferenceCode` |
+| `DiscontinueProductCommand` | `PUT /v1/products/{id}/discontinue` | `replacementName` |
+
+All six run both checks. The purchase-order customer name also carries the `NoUnsafeCharacters()`
+rule in `CreatePurchaseOrderCommandValidator`. That rule refuses control characters (tab, line feed
+and carriage return excepted), zero-width characters, a byte-order mark and bidi-override characters
+with `input.unsafe-characters`. Accented letters such as `Hoàng Văn Đức` and an apostrophe such as
+`O'Brien` pass.
+
+Every other sample request is not marked, and the guard does not touch it.
+
+### Registering the guard
+
+`Minimal.Api/Configs/FluentValidationConfig.cs` registers it once, right after the validator scan:
+
+```csharp
+builder.Services.AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true);
+builder.Services.AddInputSafetyGuard(typeof(AppSetup).Assembly);
+```
+
+Keep that order. `AddInputSafetyGuard` replaces the validators already registered for each marked
+type with one guard validator that runs them after its own check. A validator registered for a
+marked type **after** this call replaces the guard instead of joining it. Only marked types in the
+`Minimal.AppServices` assembly are guarded.
+
+### Marking a new request
+
+Put `[InputSafetyGuard]` on the request type. A request needs no validator of its own for the guard
+to run.
+
+```csharp
+[InputSafetyGuard]
+public sealed record CreatePurchaseOrderRequest : Fluents.Requests.IWitResponse<PurchaseOrderDto>
+```
+
+A generated CRUD request has no source file to put the attribute on. Declare a `partial` of it in
+the generated namespace instead, as `Minimal.AppServices/Crud/ProductRequestGuards.cs` does:
+
+```csharp
+namespace Minimal.AppServices.Crud;
+
+[InputSafetyGuard]
+public sealed partial record CreateProductRequest;
+```
+
+`DKNet.FluentValidation.Extensions` is a global using in `Minimal.AppServices`, so no `using` line is
+needed there.
+
+### Exempting one field
+
+Put `[InputSafetyExempt]` on the property. The guard then skips it and everything under it. The
+purchase-order create request exempts its acting user, because `[FromClaim]` fills it from the login
+name and the caller never supplies it:
+
+```csharp
+[FromClaim(ClaimTypes.Name)]
+[InputSafetyExempt]
+public string? ByUser { get; set; }
+```
+
+### Turning the SQL check off for one request
+
+Set `CheckSqlPatterns = false` on the attribute. The guard then checks script markup only. Use it on
+a request of your own whose text is free prose:
+
+```csharp
+[InputSafetyGuard(CheckSqlPatterns = false)]
+public sealed record LeaveFeedbackRequest : Fluents.Requests.IWitResponse<FeedbackDto>
+```
+
+No sample request does this; all six keep both checks on.
+
+### Rules for one field
+
+The same package carries single-field rules for a validator: `NoScriptMarkup()`,
+`NoSqlInjectionPatterns()`, `NoUnsafeCharacters()`, `ValidIdentifier()`, `OneOf(...)`,
+`IsoCountryCode()` and `E164Phone()`. Each lets an empty value pass; pair it with `NotEmpty()` for a
+required field. Full list: the package
+[README](https://github.com/baoduy/DKNet/blob/dev/src/Core/DKNet.FluentValidation.Extensions/README.md).
 
 ## Idempotency on POST
 

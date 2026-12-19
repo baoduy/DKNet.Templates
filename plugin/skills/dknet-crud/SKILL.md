@@ -105,6 +105,9 @@ request failing validation never reaches the handler; it short-circuits to `400`
 below) with no handler code involved. Two hard constraints: the validator class must live in
 `<YourApp>.AppServices` (one in `<YourApp>.Api` is never registered), and it must be `internal sealed`.
 
+**Input-safety guard:** mark caller-text requests `[InputSafetyGuard]` (a generated one through a `partial` in
+`<YourApp>.AppServices.Crud`) — registration, exemptions and the SQL switch: the `dknet-platform-config` skill.
+
 **Ordinary input rules** stay inline (`RuleFor(a => a.Amount).GreaterThan(0)`). Keep `Id` out of an
 update validator — an unknown/empty id is a `404` from the handler's spec lookup, not a `400` from
 validation (`UpdatePurchaseOrderCommandValidator`'s comment says this explicitly).
