@@ -32,7 +32,9 @@ Creates a purchase order for a customer and amount.
 - **Idempotency:** required. Send `X-Idempotency-Key: {Guid}`. A new key runs the create and caches
   the response; a replayed key is refused with `409 Conflict` — this deployment does **not** replay
   the original `201` body (`ConflictHandling = ConflictResponse` in `Minimal.Api/Configs/AppConfig.cs`).
-  A request with no key, or an invalid one, is refused with `400` before anything else runs.
+  A request with no key, or an invalid one, is refused with `400` before the handler runs. Validation,
+  the input-safety guard included, runs first: a body that fails it answers with its validation `400`
+  even when the key is missing.
 - **Concurrency:** not applicable — this route only inserts a new row.
 - **Request:**
 
