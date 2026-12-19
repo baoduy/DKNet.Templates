@@ -117,8 +117,8 @@
       "lane": "endpoint",
       "col": 4,
       "type": "backend",
-      "label": "[FromClaim], validation",
-      "sublabel": "claims win over the body",
+      "label": "Claims, guard, rules",
+      "sublabel": "[FromClaim], then guard first",
       "tag": "validation reaches literal Map* routes only",
       "width": 170
     },
@@ -173,7 +173,7 @@
       "col": 4,
       "type": "security",
       "label": "400 problem+json",
-      "sublabel": "a validation rule failed",
+      "sublabel": "an input.* code or a rule failed",
       "width": 170
     },
     {
@@ -210,7 +210,15 @@
       "from": "auth",
       "to": "filters",
       "label": "principal resolved",
-      "variant": "emphasis"
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "top",
+      "via": [
+        [
+          827,
+          246
+        ]
+      ]
     },
     {
       "id": "filters-handler",
@@ -219,8 +227,8 @@
       "variant": "emphasis"
     },
     {
-      "id": "auth-idem",
-      "from": "auth",
+      "id": "filters-idem",
+      "from": "filters",
       "to": "idem",
       "label": "routes that opt in"
     },
@@ -228,7 +236,15 @@
       "id": "idem-handler",
       "from": "idem",
       "to": "handler",
-      "label": "unseen key only"
+      "label": "unseen key only",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "via": [
+        [
+          1025,
+          498
+        ]
+      ]
     },
     {
       "id": "edge-oversize",
@@ -260,7 +276,23 @@
       "to": "invalid",
       "label": "rule failed",
       "variant": "security",
-      "role": "error"
+      "role": "error",
+      "fromSide": "left",
+      "toSide": "top",
+      "via": [
+        [
+          700,
+          372
+        ],
+        [
+          700,
+          546
+        ],
+        [
+          827,
+          546
+        ]
+      ]
     },
     {
       "id": "handler-problem",

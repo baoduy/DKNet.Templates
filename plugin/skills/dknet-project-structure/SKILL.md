@@ -40,7 +40,8 @@ circular project reference MSBuild refuses outright — the compiler holds this 
 | `<YourApp>.Share` | Cross-cutting constants/options (`FeatureOptions`, `SharedConsts`) read by every layer |
 | `<YourApp>.AppHost` | Aspire orchestration (Redis, PostgreSQL, sample-data generation) — no business logic |
 
-`<YourApp>.App.Tests` (xUnit + Shouldly), `<YourApp>.App.BDDTests` (Reqnroll + NUnit) and
+`<YourApp>.Client` holds the typed Refit 18 clients (`I{Plural}Client`) for downstream callers; it
+carries no feature logic. `<YourApp>.App.Tests` (xUnit + Shouldly), `<YourApp>.App.BDDTests` (Reqnroll + NUnit) and
 `<YourApp>.App.TestSupport` (shared `WebApplicationFactory` base) round out the solution but carry no
 feature code of their own.
 
@@ -68,6 +69,7 @@ samples happen to (`ManualSample`↔`PurchaseOrders`, `AutomatedSample`↔`Produ
 | HTTP route group | `IEndpointConfig` | `UseEndpointConfigs`, assembly scan of `<YourApp>.Api` |
 | Command/query request+handler | `Fluents.Requests.*`/`Fluents.Queries.*` | `AutoDeclareFrom`/`AddServicesFromAssembly` on the in-memory bus, scanning `<YourApp>.AppServices` |
 | Request validator | `AbstractValidator<TRequest>` | `AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true)` |
+| Input-safety guard | `[InputSafetyGuard]` on the request type | `AddInputSafetyGuard(typeof(AppSetup).Assembly)`, called right after the validator scan — see the `dknet-platform-config` skill |
 | EF Core table mapping | `IEntityTypeConfiguration<T>` | `UseAutoConfigModel([...])` — must be wired in **both** `InfraSetup.AddInfraServices` and `InfraMigration.MigrateDb` |
 | Seed data | `DataSeedingConfiguration<T>` (base class, not an interface) | `UseAutoDataSeeding([...])` — same both-places rule; wiring only one is a real bug this template hit once |
 | Repos/domain services | — (not auto-discovered) | Explicit `AddScoped<IService, Service>()` line in `InfraSetup.AddInfraServices`; keep implementations `internal sealed` under `<YourApp>.Infra/Services/` |

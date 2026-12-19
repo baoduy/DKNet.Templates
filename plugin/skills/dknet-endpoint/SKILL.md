@@ -331,6 +331,12 @@ request (`CreateProductRequestValidator`, `DeleteProductRequestValidator`) runs 
 handler, can read stored data through `IRepositorySpec`, and can refuse with `409` by tagging its
 failure's `Code` with the `precondition.` prefix. Unrelated to the next point.
 
+**The input-safety guard rides the same filter.** A request marked `[InputSafetyGuard]` is checked
+for script markup and SQL statement text before its validators run, on a generated route as on a
+hand-mapped one, and answers `400 input.script-markup` / `400 input.sql-pattern`. A precondition
+`409` still wins the status; the guard's code is listed beside it. No route-side call is needed —
+mark the request (see the `dknet-platform-config` skill), not the endpoint.
+
 **DataAnnotations on a generated request are forwarded but not enforced.** A `[Range]`/`[Required]`
 on a `[CrudCreate]`/`[CrudUpdate]`/`[CrudAction]` parameter is copied onto the generated request's
 matching property, but the .NET 10 minimal-API validation source generator only recognizes a literal
@@ -404,7 +410,7 @@ skill.
    through `IMessageBus`.
 4. Add `.RequiredIdempotentKey()` to the create route if a duplicate submit must not create two rows.
 5. Add `.WithDescription(...)`/`.Produces<T>(...)` to every route.
-6. Keep `ApiEndpoints/<YourApp>.Client` in step by adding the matching client method (one Refit method per route, on `I{Plural}Client`) in the same change — `<YourApp>.App.Tests/Client/ClientEndpointParityTests.cs` fails on any endpoint without one.
+6. Keep `ApiEndpoints/<YourApp>.Client` in step by adding the matching client method (one Refit 18 method per route, on `I{Plural}Client`) in the same change — `<YourApp>.App.Tests/Client/ClientEndpointParityTests.cs` fails on any endpoint without one.
 
 ### `mode=auto`
 
@@ -422,7 +428,7 @@ skill.
 ## Verification
 
 `dotnet build -c Release`, then `dotnet run --project ApiEndpoints/<YourApp>.Api` and exercise the
-route via `/docs` (Scalar, when `EnableSwagger` is on) or curl:
+route via `/docs` (Scalar 3, when `EnableSwagger` is on) or curl:
 
 ```bash
 curl -X POST https://localhost:5001/v1/{route} \
