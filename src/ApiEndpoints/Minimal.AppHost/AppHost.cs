@@ -15,7 +15,11 @@ var apDb = postgres
 // substitution as text — unlike AddProject<Minimal_Api>, whose generated Projects.* identifier
 // (derived from the .csproj file name with '.'/'-' replaced by '_') can disagree with the
 // template engine's own text substitution for a name containing a dot (e.g. "DKNet.Accounts").
+// Aspire 17 obsoletes this overload in favour of AddDotnetProject (Aspire.Hosting.Dotnet), which belongs to the
+// same staged move off Aspire.AppHost.Sdk as ASPIRE012 (see Minimal.AppHost.csproj).
+#pragma warning disable CS0618
 builder.AddProject("Api", "../Minimal.Api/Minimal.Api.csproj")
+#pragma warning restore CS0618
     .WithReference(cache, "Redis")
     .WithReference(apDb, "AppDb")
 

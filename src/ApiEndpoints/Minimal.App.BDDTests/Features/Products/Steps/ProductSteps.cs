@@ -212,7 +212,11 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
 
     #endregion
 
-    private async Task CreateNamedAsync(string name, decimal price)
+    /// <summary>Id of the product a step created under <paramref name="name" />.</summary>
+    public Guid GetIdByName(string name) => _productIdsByName[name];
+
+    /// <summary>Creates a product and remembers its id under <paramref name="name" />.</summary>
+    public async Task CreateNamedAsync(string name, decimal price)
     {
         await CreateAsync(name, price);
         _productIdsByName[name] = _lastId;

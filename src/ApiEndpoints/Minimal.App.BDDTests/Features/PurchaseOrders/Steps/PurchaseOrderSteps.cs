@@ -89,6 +89,40 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
         state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
     }
 
+    // DRK-2729: the customer is a Gherkin caller-text value — a quoted literal, optionally with the unsafe
+    // character it carries; the amount is "100.00 SGD" or a bare "0".
+    [When(@"treasury-ops creates a purchase order for customer (.+) with amount (-?[\d.]+)(?: SGD)?")]
+    public Task WhenTreasuryOpsCreatesAPurchaseOrder(string customer, decimal amount) =>
+        CreateWithNewKeyAsync(ErrorResponse.CallerText(customer), amount);
+
+    [When(@"treasury-ops changes the amount of an open purchase order to ([\d.]+) SGD")]
+    public async Task WhenTreasuryOpsChangesTheAmountOfAnOpenPurchaseOrder(decimal amount)
+    {
+        await GivenAPurchaseOrderExists("Acme Pte Ltd", 100.00m);
+        await WhenIUpdateThatPurchaseOrdersAmountTo(amount);
+    }
+
+    [When("treasury-ops cancels an open purchase order")]
+    public async Task WhenTreasuryOpsCancelsAnOpenPurchaseOrder()
+    {
+        await GivenAPurchaseOrderExists("Acme Pte Ltd", 100.00m);
+        await WhenICancelThatPurchaseOrder();
+    }
+
+    [When("treasury-ops deletes a purchase order")]
+    public async Task WhenTreasuryOpsDeletesAPurchaseOrder()
+    {
+        await GivenAPurchaseOrderExists("Acme Pte Ltd", 100.00m);
+        await WhenIDeleteThatPurchaseOrder();
+    }
+
+    [When("treasury-ops gets a purchase order by its id")]
+    public async Task WhenTreasuryOpsGetsAPurchaseOrderByItsId()
+    {
+        await GivenAPurchaseOrderExists("Acme Pte Ltd", 100.00m);
+        await WhenIGetThatPurchaseOrder();
+    }
+
     #endregion
 
     #region Given
@@ -148,11 +182,40 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
         list!.ShouldContain(o => o.CustomerName == customerName);
     }
 
+    [Then("the purchase order is created")]
+    public void ThenThePurchaseOrderIsCreated()
+    {
+        state.Response.ShouldNotBeNull();
+        state.Response!.StatusCode.ShouldBe(HttpStatusCode.Created, state.ResponseBody);
+    }
+
+    // DRK-2729: an Examples cell is either "the purchase order is created" or a refusal
+    // ("400 with code "input.unsafe-characters" for the customer name").
+    [Then(@"the result is (.+)")]
+    public void ThenTheResultIs(string result)
+    {
+        if (result == "the purchase order is created")
+        {
+            ThenThePurchaseOrderIsCreated();
+            return;
+        }
+
+        var refusal = System.Text.RegularExpressions.Regex.Match(result, "^(\\d+) with code \"(.*)\" for (.+)$");
+        refusal.Success.ShouldBeTrue($"Unknown result wording: {result}");
+        ErrorResponse.ShouldRefuse(
+            state, int.Parse(refusal.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture),
+            refusal.Groups[2].Value, refusal.Groups[3].Value);
+    }
+
     [Then("a log line reports the purchase order created event was received")]
     public void ThenALogLineReportsThePurchaseOrderCreatedEventWasReceived() =>
         factory.LogCapture.Messages.ShouldContain(m => m.Contains("PurchaseOrderCreatedEvent received", StringComparison.Ordinal));
 
     #endregion
+
+    /// <summary>Creates a purchase order under a fresh idempotency key; the response lands in <see cref="ScenarioState" />.</summary>
+    public Task CreateWithNewKeyAsync(string customerName, decimal amount) =>
+        CreateAsync(customerName, amount, Guid.NewGuid().ToString());
 
     private async Task CreateAsync(string customerName, decimal amount, string idempotencyKey)
     {
@@ -161,6 +224,10 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
             Content = JsonContent.Create(new { customerName, amount })
         };
         request.Headers.Add("X-Idempotency-Key", idempotencyKey);
+        if (state.LoginName is not null)
+        {
+            request.Headers.Add(TestAuthHandler.NameHeaderName, state.LoginName);
+        }
 
         state.Response = await client.SendAsync(request);
         state.ResponseBody = await state.Response.Content.ReadAsStringAsync();

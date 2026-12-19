@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
 
@@ -8,6 +9,14 @@ public static class ApiClientServiceCollectionExtensions
 {
     /// <summary>Name of the <see cref="HttpClient" /> both typed clients share.</summary>
     public const string HttpClientName = "Minimal.Client";
+
+    // Refit 18 builds no JSON type metadata by reflection on its own; the reflection resolver keeps the
+    // serialization the client had on Refit 16 without listing every DTO in a JsonSerializerContext.
+    private static readonly RefitSettings Settings = new(new SystemTextJsonContentSerializer(
+        new(SystemTextJsonContentSerializer.GetDefaultJsonSerializerOptions())
+        {
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+        }));
 
     /// <summary>
     /// Registers <see cref="IProductsClient" /> and <see cref="IPurchaseOrdersClient" /> against
@@ -27,8 +36,8 @@ public static class ApiClientServiceCollectionExtensions
             .AddHttpMessageHandler(() => new IdempotencyKeyGuard());
         if (handlerFactory is not null) builder.AddHttpMessageHandler(handlerFactory);
 
-        services.AddTransient(sp => RestService.For<IProductsClient>(CreateHttpClient(sp)));
-        services.AddTransient(sp => RestService.For<IPurchaseOrdersClient>(CreateHttpClient(sp)));
+        services.AddTransient(sp => RestService.ForGenerated<IProductsClient>(CreateHttpClient(sp), Settings));
+        services.AddTransient(sp => RestService.ForGenerated<IPurchaseOrdersClient>(CreateHttpClient(sp), Settings));
         return builder;
     }
 

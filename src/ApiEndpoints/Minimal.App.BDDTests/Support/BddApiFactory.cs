@@ -30,6 +30,10 @@ public sealed class BddApiFactory(string? redisConnectionString = null) : TestAp
     {
         base.ConfigureTestServices(services);
 
+        // DRK-2729: a request carrying TestAuthHandler.NameHeaderName is signed in under that login name; every
+        // other request keeps the demonstration identity the Testing host signs in as.
+        TestAuthHandler.RegisterNameOverride(services);
+
         // DRK-1515: swaps in the trigger-aware IMapper so the "unexpected error" scenario can raise a genuine,
         // HTTP-reachable unhandled exception without touching production code — see
         // UnexpectedErrorTriggerMapper's remarks.

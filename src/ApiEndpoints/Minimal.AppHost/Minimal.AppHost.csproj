@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+<Project Sdk="Aspire.AppHost.Sdk/17.0.2">
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -16,8 +16,11 @@
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
         <!-- ASPIRE010: dashboard/DCP deprecation warning, understood and deliberately deferred —
              AspireUseCliBundle requires the Aspire CLI on PATH, which breaks a bare `dotnet build`
-             on a clean scaffolded machine. NoWarn keeps the template buildable everywhere. -->
-        <NoWarn>$(NoWarn);CS1591;SA1600;ASPIRE010</NoWarn>
+             on a clean scaffolded machine. NoWarn keeps the template buildable everywhere.
+             ASPIRE012: Aspire 17 marks Aspire.AppHost.Sdk obsolete but keeps it for staged migration. The
+             template stays on the SDK at the same version as the Aspire.Hosting.* pins (DRK-2729 §3 row 2);
+             moving to Microsoft.NET.Sdk + Aspire.Hosting.Dotnet is a separate change. -->
+        <NoWarn>$(NoWarn);CS1591;SA1600;ASPIRE010;ASPIRE012</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
