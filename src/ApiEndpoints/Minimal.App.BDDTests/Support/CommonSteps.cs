@@ -58,6 +58,52 @@ public sealed class CommonSteps(ScenarioState state)
     {
     }
 
+    [Given("treasury-ops is signed in")]
+    public void GivenTreasuryOpsIsSignedIn()
+    {
+    }
+
+    [Given("catalogue-ops is signed in with every product scope")]
+    public void GivenCatalogueOpsIsSignedInWithEveryProductScope()
+    {
+    }
+
+    [Given("treasury-ops and catalogue-ops are signed in with every scope")]
+    public void GivenTreasuryOpsAndCatalogueOpsAreSignedInWithEveryScope()
+    {
+    }
+
+    // DRK-2729: every later request of the scenario is signed in under this login name (TestAuthHandler's
+    // X-Test-Name override), instead of the demonstration identity.
+    [Given(@"treasury-ops is signed in with the login name ""(.*)""")]
+    public void GivenTreasuryOpsIsSignedInWithTheLoginName(string loginName) => state.LoginName = loginName;
+
+    [Then(@"the response is (\d+) with code ""(.*)"" for (.+)")]
+    public void ThenTheResponseIsWithCodeFor(int statusCode, string code, string field) =>
+        ErrorResponse.ShouldRefuse(state, statusCode, code, field);
+
+    [Then(@"the response is (\d+) with code ""(.*)""")]
+    public void ThenTheResponseIsWithCode(int statusCode, string code)
+    {
+        state.Response.ShouldNotBeNull();
+        ((int)state.Response!.StatusCode).ShouldBe(statusCode, state.ResponseBody);
+        using var doc = JsonDocument.Parse(state.ResponseBody!);
+        doc.RootElement.GetProperty("code").GetString().ShouldBe(code);
+    }
+
+    [Then(@"the response also lists ""(.*)"" for (.+)")]
+    public void ThenTheResponseAlsoListsFor(string code, string field) => ErrorResponse.ShouldList(state, code, field);
+
+    // Parsed, not matched on the raw body: the JSON writer escapes '<' as \u003C, so a raw-text search for the
+    // refused value would never find it whether or not a message repeats it.
+    [Then(@"no error message in the response contains ""(.*)""")]
+    public void ThenNoErrorMessageInTheResponseContains(string value)
+    {
+        var errors = ErrorResponse.Errors(state);
+        errors.Where(e => e.Message is not null && e.Message.Contains(value, StringComparison.Ordinal))
+            .ShouldBeEmpty(state.ResponseBody);
+    }
+
     [Then("the response body carries a trace identifier")]
     public void ThenTheResponseBodyCarriesATraceIdentifier()
     {
