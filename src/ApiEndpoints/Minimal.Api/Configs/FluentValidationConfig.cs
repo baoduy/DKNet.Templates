@@ -1,4 +1,5 @@
 using DKNet.AspCore.Extensions.Responses;
+using DKNet.FluentValidation.Extensions;
 using FluentValidation;
 using Minimal.Infra.Contexts;
 
@@ -53,6 +54,8 @@ internal static class FluentValidationConfig
             };
         });
         builder.Services.AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true);
+        // R1: after AddValidatorsFromAssembly, so the guard wraps the validators registered above.
+        builder.Services.AddInputSafetyGuard(typeof(AppSetup).Assembly);
 
         return builder;
     }

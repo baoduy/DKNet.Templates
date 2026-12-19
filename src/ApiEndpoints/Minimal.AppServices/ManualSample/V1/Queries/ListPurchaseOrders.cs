@@ -5,6 +5,7 @@ using X.PagedList;
 
 namespace Minimal.AppServices.ManualSample.V1.Queries;
 
+[InputSafetyGuard]
 public sealed record ListPurchaseOrdersQuery : Fluents.Queries.IWitPageResponse<PurchaseOrderDto>
 {
     /// <summary>

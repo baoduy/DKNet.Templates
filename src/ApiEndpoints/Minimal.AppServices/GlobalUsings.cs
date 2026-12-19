@@ -7,6 +7,7 @@ global using FluentResults;
 global using Minimal.Domains.Services;
 global using Microsoft.Extensions.DependencyInjection;
 global using FluentValidation;
+global using DKNet.FluentValidation.Extensions;
 global using Mapster;
 global using MapsterMapper;
 global using Minimal.AppServices.Extensions;
