@@ -11,7 +11,14 @@ public sealed record DeletePurchaseOrderRequest : Fluents.Requests.INoResponse
 {
     #region Properties
 
+    /// <summary>
+    /// Gets or sets the identity of the acting user. Overwritten by <c>AddContextualRequestPopulation</c> from
+    /// the caller's <see cref="ClaimTypes.Name" /> claim before validation and before the handler runs — a
+    /// payload value is never trusted (R1). Exempt from the input-safety guard: the value is the login name, not
+    /// caller text.
+    /// </summary>
     [FromClaim(ClaimTypes.Name)]
+    [InputSafetyExempt]
     public string? ByUser { get; set; }
 
     public required Guid Id { get; init; }
