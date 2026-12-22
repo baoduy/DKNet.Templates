@@ -54,11 +54,18 @@ internal static class FluentValidationConfig
             };
         });
         builder.Services.AddValidatorsFromAssembly(typeof(AppSetup).Assembly, includeInternalTypes: true);
-        // R1: after AddValidatorsFromAssembly, so the guard wraps the validators registered above.
-        builder.Services.AddInputSafetyGuard(typeof(AppSetup).Assembly);
+        // After AddValidatorsFromAssembly, so the guard wraps the validators registered above. One rule guards every
+        // command (a request with no response or with a response), including the ones added later; no command needs
+        // the guard mark. Queries are guarded only when they carry the mark. Null options keep the SQL check on.
+        builder.Services.AddInputSafetyGuard(IsCommand, options: null, typeof(AppSetup).Assembly);
 
         return builder;
     }
+
+    private static bool IsCommand(Type type) =>
+        type.GetInterfaces().Any(i =>
+            i == typeof(Fluents.Requests.INoResponse)
+            || (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Fluents.Requests.IWitResponse<>)));
 
     #endregion
 }
