@@ -31,7 +31,7 @@ namespace Minimal.App.BDDTests.Features.Products
         
         private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("en-US"), "Features/Products", "Input-safety guard on the guarded sample requests", @"  DRK-2718 §5 ""Input-safety guard in the template samples, and packages on the newest .NET 10 versions"" —
   every guarded sample request refuses script markup and SQL statement text, a guard failure next to a taken
-  product name keeps the 409, and the sample requests that are not guarded behave as before.", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
+  product name keeps the 409, and the sample requests that pass the guard behave as before.", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
         
 #line 1 "ProductInputSafety.feature"
 #line hidden
@@ -212,7 +212,7 @@ namespace Minimal.App.BDDTests.Features.Products
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("Sample requests that are not guarded behave as before")]
+        [global::NUnit.Framework.DescriptionAttribute("Sample requests that pass the guard behave as before")]
         [global::NUnit.Framework.CategoryAttribute("integration")]
         [global::NUnit.Framework.TestCaseAttribute("treasury-ops", "changes the amount of an open purchase order to 250.00 SGD", "200", "12", null)]
         [global::NUnit.Framework.TestCaseAttribute("treasury-ops", "cancels an open purchase order", "200", "13", null)]
@@ -223,7 +223,7 @@ namespace Minimal.App.BDDTests.Features.Products
         [global::NUnit.Framework.TestCaseAttribute("catalogue-ops", "gets \"Widget\" by its id", "200", "18", null)]
         [global::NUnit.Framework.TestCaseAttribute("catalogue-ops", "deletes the discontinued product \"Gizmo\"", "204", "19", null)]
         [global::NUnit.Framework.TestCaseAttribute("catalogue-ops", "asks for the product summary", "200", "20", null)]
-        public async global::System.Threading.Tasks.Task SampleRequestsThatAreNotGuardedBehaveAsBefore(string actor, string action, string status, string @__pickleIndex, string[] exampleTags)
+        public async global::System.Threading.Tasks.Task SampleRequestsThatPassTheGuardBehaveAsBefore(string actor, string action, string status, string @__pickleIndex, string[] exampleTags)
         {
             string[] @__tags = new string[] {
                     "integration"};
@@ -237,7 +237,7 @@ namespace Minimal.App.BDDTests.Features.Products
             argumentsOfScenario.Add("action", action);
             argumentsOfScenario.Add("status", status);
             string pickleIndex = @__pickleIndex;
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Sample requests that are not guarded behave as before", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Sample requests that pass the guard behave as before", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 37

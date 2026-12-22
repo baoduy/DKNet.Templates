@@ -20,9 +20,9 @@ public class PackageUpgradeTests
 
     /// <summary>"The template pins the agreed package versions".</summary>
     [Theory]
-    [InlineData("DKNet.FluentValidation.Extensions", "13.5.0")]
-    [InlineData("DKNet.AspCore.Extensions", "13.5.0")]
-    [InlineData("DKNet.EfCore.Specifications", "13.5.0")]
+    [InlineData("DKNet.FluentValidation.Extensions", "13.6.0")]
+    [InlineData("DKNet.AspCore.Extensions", "13.6.0")]
+    [InlineData("DKNet.EfCore.Specifications", "13.6.0")]
     [InlineData("Microsoft.Extensions.Caching.Hybrid", "10.11.1")]
     [InlineData("Npgsql.EntityFrameworkCore.PostgreSQL", "10.0.4")]
     [InlineData("Aspire.Hosting.PostgreSQL", "17.0.2")]
