@@ -6,10 +6,9 @@ using Minimal.Domains.Features.ManualSample.Entities;
 namespace Minimal.AppServices.ManualSample.V1.Actions;
 
 /// <summary>
-/// Command to create a new purchase order. <see cref="InputSafetyGuardAttribute" /> refuses script markup and
-/// SQL statement text in every caller-supplied string.
+/// Command to create a new purchase order. Like every command, it is guarded by the API's input-safety rule, which
+/// refuses script markup and SQL statement text in every caller-supplied string.
 /// </summary>
-[InputSafetyGuard]
 public sealed record CreatePurchaseOrderRequest : Fluents.Requests.IWitResponse<PurchaseOrderDto>
 {
     #region Properties

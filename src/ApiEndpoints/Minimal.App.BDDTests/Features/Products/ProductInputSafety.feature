@@ -2,7 +2,7 @@
 Feature: Input-safety guard on the guarded sample requests
   DRK-2718 §5 "Input-safety guard in the template samples, and packages on the newest .NET 10 versions" —
   every guarded sample request refuses script markup and SQL statement text, a guard failure next to a taken
-  product name keeps the 409, and the sample requests that are not guarded behave as before.
+  product name keeps the 409, and the sample requests that pass the guard behave as before.
 
   @integration
   Scenario Outline: Every guarded sample request refuses script markup and SQL statement text
@@ -34,7 +34,7 @@ Feature: Input-safety guard on the guarded sample requests
     And the response also lists "input.script-markup" for the product name
 
   @integration
-  Scenario Outline: Sample requests that are not guarded behave as before
+  Scenario Outline: Sample requests that pass the guard behave as before
     Given treasury-ops and catalogue-ops are signed in with every scope
     When <actor> <action>
     Then the response is <status>

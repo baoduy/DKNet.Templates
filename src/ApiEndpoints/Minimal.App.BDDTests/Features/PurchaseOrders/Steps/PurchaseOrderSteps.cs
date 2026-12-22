@@ -70,23 +70,26 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
     [When(@"I update that purchase order's amount to (.*)")]
     public async Task WhenIUpdateThatPurchaseOrdersAmountTo(decimal amount)
     {
-        state.Response = await client.PutAsJsonAsync($"/v1/purchase-orders/{_lastId}", new { amount });
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/v1/purchase-orders/{_lastId}")
+        {
+            Content = JsonContent.Create(new { amount })
+        };
+        await SendSignedInAsync(request);
     }
 
     [When("I cancel that purchase order")]
     [When("I cancel that purchase order again")]
     public async Task WhenICancelThatPurchaseOrder()
     {
-        state.Response = await client.PostAsync($"/v1/purchase-orders/{_lastId}/cancel", null);
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/purchase-orders/{_lastId}/cancel");
+        await SendSignedInAsync(request);
     }
 
     [When("I delete that purchase order")]
     public async Task WhenIDeleteThatPurchaseOrder()
     {
-        state.Response = await client.DeleteAsync($"/v1/purchase-orders/{_lastId}");
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/v1/purchase-orders/{_lastId}");
+        await SendSignedInAsync(request);
     }
 
     // DRK-2729: the customer is a Gherkin caller-text value — a quoted literal, optionally with the unsafe
@@ -123,6 +126,22 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
         await WhenIGetThatPurchaseOrder();
     }
 
+    // DRK-2765: the login-name and own-rules scenarios act on the open purchase order of the Given below, signed in
+    // under the scenario's login name (if any), so ByUser carries that name on cancel, update and delete too.
+    [When(@"treasury-ops creates a purchase order for ""(.*)"" of ([\d.]+) SGD")]
+    public Task WhenTreasuryOpsCreatesAPurchaseOrderFor(string customerName, decimal amount) =>
+        CreateWithNewKeyAsync(customerName, amount);
+
+    [When("treasury-ops cancels the purchase order")]
+    public Task WhenTreasuryOpsCancelsThePurchaseOrder() => WhenICancelThatPurchaseOrder();
+
+    [When(@"treasury-ops changes the purchase order amount to ([\d.]+) SGD")]
+    public Task WhenTreasuryOpsChangesThePurchaseOrderAmountTo(decimal amount) =>
+        WhenIUpdateThatPurchaseOrdersAmountTo(amount);
+
+    [When("treasury-ops deletes the purchase order")]
+    public Task WhenTreasuryOpsDeletesThePurchaseOrder() => WhenIDeleteThatPurchaseOrder();
+
     #endregion
 
     #region Given
@@ -141,6 +160,10 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
         state.Response!.IsSuccessStatusCode.ShouldBeTrue();
         _ordersByKey[key] = _lastId;
     }
+
+    [Given(@"treasury-ops has an open purchase order for ""(.*)"" of ([\d.]+) SGD")]
+    public Task GivenTreasuryOpsHasAnOpenPurchaseOrderFor(string customerName, decimal amount) =>
+        GivenAPurchaseOrderExists(customerName, amount);
 
     #endregion
 
@@ -224,6 +247,18 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
             Content = JsonContent.Create(new { customerName, amount })
         };
         request.Headers.Add("X-Idempotency-Key", idempotencyKey);
+        await SendSignedInAsync(request);
+
+        if (state.Response!.IsSuccessStatusCode)
+        {
+            var dto = JsonSerializer.Deserialize<PurchaseOrderDto>(state.ResponseBody!, SharedConsts.JsonSerializerOptions);
+            _lastId = dto!.Id;
+        }
+    }
+
+    // Sends under the scenario's login name when a step set one; otherwise as the host's demonstration identity.
+    private async Task SendSignedInAsync(HttpRequestMessage request)
+    {
         if (state.LoginName is not null)
         {
             request.Headers.Add(TestAuthHandler.NameHeaderName, state.LoginName);
@@ -231,12 +266,6 @@ public sealed class PurchaseOrderSteps(HttpClient client, ScenarioState state, B
 
         state.Response = await client.SendAsync(request);
         state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
-
-        if (state.Response.IsSuccessStatusCode)
-        {
-            var dto = JsonSerializer.Deserialize<PurchaseOrderDto>(state.ResponseBody, SharedConsts.JsonSerializerOptions);
-            _lastId = dto!.Id;
-        }
     }
 
     private PurchaseOrderDto Deserialize()

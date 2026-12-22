@@ -118,9 +118,9 @@ public class PackageArchitectureTests
             "DKNet packages must all resolve to the same release, found: " + string.Join(", ", distinctVersions));
     }
 
-    /// <summary>DRK-2729 §5 "Every DKNet package shares one version": they all read 13.5.0.</summary>
+    /// <summary>DRK-2765 §5 "Every DKNet package is pinned to 13.6.0".</summary>
     [Fact]
-    public void AllDKNetPackages_ShouldBePinnedTo_13_5_0()
+    public void AllDKNetPackages_ShouldBePinnedTo_13_6_0()
     {
         var srcDir = Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
@@ -131,8 +131,8 @@ public class PackageArchitectureTests
         var doc = XDocument.Load(directoryPackagesPath);
         var distinctVersions = PackagePinGuard.DistinctDkNetVersions(doc);
 
-        distinctVersions.ShouldBe(["13.5.0"],
-            "DKNet packages must all be pinned to 13.5.0, found: " + string.Join(", ", distinctVersions));
+        distinctVersions.ShouldBe(["13.6.0"],
+            "DKNet packages must all be pinned to 13.6.0, found: " + string.Join(", ", distinctVersions));
     }
 
     [Fact]

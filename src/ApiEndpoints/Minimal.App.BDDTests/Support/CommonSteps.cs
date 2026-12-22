@@ -82,6 +82,25 @@ public sealed class CommonSteps(ScenarioState state)
     public void ThenTheResponseIsWithCodeFor(int statusCode, string code, string field) =>
         ErrorResponse.ShouldRefuse(state, statusCode, code, field);
 
+    [Then("the request succeeds")]
+    public void ThenTheRequestSucceeds()
+    {
+        state.Response.ShouldNotBeNull();
+        state.Response!.IsSuccessStatusCode.ShouldBeTrue(state.ResponseBody);
+    }
+
+    // DRK-2765: the status and that one errors[] entry names the field; the spec names no code for it.
+    [Then(@"the response is (\d+) for (the .+)")]
+    public void ThenTheResponseIsFor(int statusCode, string field)
+    {
+        state.Response.ShouldNotBeNull();
+        ((int)state.Response!.StatusCode).ShouldBe(statusCode, state.ResponseBody);
+        var expected = ErrorResponse.FieldFor(field);
+        ErrorResponse.Errors(state)
+            .Any(e => string.Equals(e.Field, expected, StringComparison.OrdinalIgnoreCase))
+            .ShouldBeTrue($"expected an error on {expected}; body: {state.ResponseBody}");
+    }
+
     [Then(@"the response is (\d+) with code ""(.*)""")]
     public void ThenTheResponseIsWithCode(int statusCode, string code)
     {

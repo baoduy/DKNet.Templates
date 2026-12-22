@@ -12,7 +12,6 @@ namespace Minimal.AppServices.AutomatedSample.V1.Actions;
 /// Named "Command", not "Request" — the generated request/handler type names for this dropped action
 /// stay reserved for the generator even after its route is excluded by name (R7).
 /// </summary>
-[InputSafetyGuard]
 public sealed record DiscontinueProductCommand : Fluents.Requests.IWitResponse<ProductDto>
 {
     #region Properties
