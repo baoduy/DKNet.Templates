@@ -110,6 +110,8 @@
     <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <!-- GHSA-r5w3-c3gf-w53h (High): transitive pin; Aspire.Hosting 17.0.2 pulls YamlDotNet 18.1.0. Remove once Aspire.Hosting depends on YamlDotNet 18.1.2 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!--        <PackageVersion Include="StyleCop.Analyzers" Version="1.2.0-beta.556">-->
