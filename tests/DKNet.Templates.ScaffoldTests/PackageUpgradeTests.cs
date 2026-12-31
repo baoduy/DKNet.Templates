@@ -49,6 +49,7 @@ public class PackageUpgradeTests
     [InlineData("NUnit3TestAdapter", "6.4.0")]
     [InlineData("xunit.v3.mtp-off", "4.0.4")]
     [InlineData("xunit.runner.visualstudio", "4.0.2")]
+    [InlineData("YamlDotNet", "18.1.2")]
     public void ThePinForAPackage_IsTheAgreedVersion(string package, string version)
     {
         var pins = ActivePins().Where(p => p.Package == package).Select(p => p.Version).ToArray();
