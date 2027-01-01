@@ -42,6 +42,7 @@
         <PackageReference Include="Bogus" />
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
         <PackageReference Include="DKNet.EfCore.Extensions" />
+        <PackageReference Include="YamlDotNet" />
     </ItemGroup>
 
     <ItemGroup>
