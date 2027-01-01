@@ -20,9 +20,7 @@ public sealed class ProductActionsIntegrationTests(ApiFixture fixture) : IClassF
         await fixture.ResetDatabaseAsync();
         var client = fixture.CreateClient();
 
-        using var response = await client.PutAsJsonAsync(
-            $"/v1/products/{Guid.NewGuid()}/discontinue",
-            new { replacementName = "Replacement", replacementPrice = 1.00m });
+        using var response = await DiscontinueAsync(client, Guid.NewGuid(), "Replacement", 1.00m);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -36,14 +34,10 @@ public sealed class ProductActionsIntegrationTests(ApiFixture fixture) : IClassF
         using var createResponse = await client.PostAsJsonAsync("/v1/products", new { name = "Widget", price = 9.99m });
         var widget = (await createResponse.Content.ReadFromJsonAsync<ProductDto>())!;
 
-        using var first = await client.PutAsJsonAsync(
-            $"/v1/products/{widget.Id}/discontinue",
-            new { replacementName = "Widget II", replacementPrice = 12.00m });
+        using var first = await DiscontinueAsync(client, widget.Id, "Widget II", 12.00m);
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using var second = await client.PutAsJsonAsync(
-            $"/v1/products/{widget.Id}/discontinue",
-            new { replacementName = "Widget III", replacementPrice = 14.00m });
+        using var second = await DiscontinueAsync(client, widget.Id, "Widget III", 14.00m);
         second.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
         using var listResponse = await client.GetAsync("/v1/products?pageSize=100");
@@ -66,9 +60,7 @@ public sealed class ProductActionsIntegrationTests(ApiFixture fixture) : IClassF
         using var secondCreate = await client.PostAsJsonAsync("/v1/products", new { name = "Gadget", price = 5.00m });
         var second = (await secondCreate.Content.ReadFromJsonAsync<ProductDto>())!;
 
-        using var discontinueResponse = await client.PutAsJsonAsync(
-            $"/v1/products/{second.Id}/discontinue",
-            new { replacementName = "Gadget II", replacementPrice = 6.00m });
+        using var discontinueResponse = await DiscontinueAsync(client, second.Id, "Gadget II", 6.00m);
         discontinueResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         using var firstResponse = await client.GetAsync($"/v1/products/{first.Id}");
@@ -92,6 +84,19 @@ public sealed class ProductActionsIntegrationTests(ApiFixture fixture) : IClassF
         var summary = await response.Content.ReadFromJsonAsync<ProductPriceSummaryResponse>();
         summary!.ProductCount.ShouldBe(0);
         summary.AveragePrice.ShouldBe(0m);
+    }
+
+    // DRK-2919: the discontinue route requires an X-Idempotency-Key — a fresh one per call, so a second
+    // discontinue of the same product reaches the handler instead of being answered as a replay.
+    private static async Task<HttpResponseMessage> DiscontinueAsync(
+        HttpClient client, Guid id, string replacementName, decimal replacementPrice)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/v1/products/{id}/discontinue")
+        {
+            Content = JsonContent.Create(new { replacementName, replacementPrice })
+        };
+        request.Headers.Add("X-Idempotency-Key", Guid.NewGuid().ToString());
+        return await client.SendAsync(request);
     }
 
     private sealed record ProductListEnvelope(List<ProductDto> Items);

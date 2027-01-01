@@ -14,6 +14,9 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
     // names them by — separate from _lastId, which only tracks the most recently created product.
     private readonly Dictionary<string, Guid> _productIdsByName = new();
 
+    // DRK-2919: the last discontinue request sent, so a replay step can repeat it byte for byte.
+    private (Guid Id, string ReplacementName, decimal ReplacementPrice) _lastDiscontinue;
+
     #region When
 
     [When(@"I create a product named ""(.*)"" with price (.*)")]
@@ -62,13 +65,20 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
     }
 
     [When(@"I discontinue that product and name ""(.*)"" priced (.*) as its replacement")]
-    public async Task WhenIDiscontinueThatProductAndNameReplacementPriced(string replacementName, decimal replacementPrice)
-    {
-        state.Response = await client.PutAsJsonAsync(
-            $"/v1/products/{_lastId}/discontinue",
-            new { replacementName, replacementPrice });
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
-    }
+    public Task WhenIDiscontinueThatProductAndNameReplacementPriced(string replacementName, decimal replacementPrice) =>
+        DiscontinueAsync(_lastId, replacementName, replacementPrice, Guid.NewGuid().ToString());
+
+    [When(@"I discontinue that product and name ""(.*)"" priced (.*) as its replacement using idempotency key ""(.*)""")]
+    public Task WhenIDiscontinueThatProductUsingIdempotencyKey(string replacementName, decimal replacementPrice, string key) =>
+        DiscontinueAsync(_lastId, replacementName, replacementPrice, key);
+
+    [When(@"I replay the same discontinue request with idempotency key ""(.*)""")]
+    public Task WhenIReplayTheSameDiscontinueRequest(string key) =>
+        DiscontinueAsync(_lastDiscontinue.Id, _lastDiscontinue.ReplacementName, _lastDiscontinue.ReplacementPrice, key);
+
+    [When(@"I discontinue that product and name ""(.*)"" priced (.*) as its replacement without an idempotency key")]
+    public Task WhenIDiscontinueThatProductWithoutAnIdempotencyKey(string replacementName, decimal replacementPrice) =>
+        DiscontinueAsync(_lastId, replacementName, replacementPrice, idempotencyKey: null);
 
     // DRK-1410: catalogue-ops steps below drive the precondition scenarios by product name rather than
     // "that product" (_lastId) — a scenario can juggle more than one named product at once.
@@ -84,13 +94,8 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
     }
 
     [When(@"catalogue-ops discontinues ""(.*)"" and names ""(.*)"" priced (.*) SGD as its replacement")]
-    public async Task WhenCatalogueOpsDiscontinuesAndNames(string name, string replacementName, decimal replacementPrice)
-    {
-        state.Response = await client.PutAsJsonAsync(
-            $"/v1/products/{_productIdsByName[name]}/discontinue",
-            new { replacementName, replacementPrice });
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
-    }
+    public Task WhenCatalogueOpsDiscontinuesAndNames(string name, string replacementName, decimal replacementPrice) =>
+        DiscontinueAsync(_productIdsByName[name], replacementName, replacementPrice, Guid.NewGuid().ToString());
 
     [When(@"catalogue-ops calls (.*)")]
     public async Task WhenCatalogueOpsCalls(string operation)
@@ -139,11 +144,8 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
     public async Task GivenTheProductPricedIsDiscontinued(string name, decimal price)
     {
         await CreateNamedAsync(name, price);
-        state.Response = await client.PutAsJsonAsync(
-            $"/v1/products/{_productIdsByName[name]}/discontinue",
-            new { replacementName = $"{name} (auto-replacement)", replacementPrice = 1.00m });
-        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
-        state.Response.IsSuccessStatusCode.ShouldBeTrue();
+        await DiscontinueAsync(_productIdsByName[name], $"{name} (auto-replacement)", 1.00m, Guid.NewGuid().ToString());
+        state.Response!.IsSuccessStatusCode.ShouldBeTrue();
     }
 
     #endregion
@@ -220,6 +222,26 @@ public sealed class ProductSteps(HttpClient client, ScenarioState state, BddApiF
     {
         await CreateAsync(name, price);
         _productIdsByName[name] = _lastId;
+    }
+
+    /// <summary>
+    ///     Sends the discontinue request for <paramref name="id" />, with <paramref name="idempotencyKey" /> as its
+    ///     <c>X-Idempotency-Key</c> header, or no header when it is <see langword="null" />.
+    /// </summary>
+    public async Task DiscontinueAsync(Guid id, string replacementName, decimal replacementPrice, string? idempotencyKey)
+    {
+        _lastDiscontinue = (id, replacementName, replacementPrice);
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/v1/products/{id}/discontinue")
+        {
+            Content = JsonContent.Create(new { replacementName, replacementPrice })
+        };
+        if (idempotencyKey is not null)
+        {
+            request.Headers.Add("X-Idempotency-Key", idempotencyKey);
+        }
+
+        state.Response = await client.SendAsync(request);
+        state.ResponseBody = await state.Response.Content.ReadAsStringAsync();
     }
 
     private static string ExtractQuoted(string text)

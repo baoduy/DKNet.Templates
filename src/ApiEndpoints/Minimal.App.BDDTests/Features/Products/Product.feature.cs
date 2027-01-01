@@ -119,7 +119,7 @@ namespace Minimal.App.BDDTests.Features.Products
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Products/Product.feature.ndjson", 24);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Products/Product.feature.ndjson", 26);
         }
         
         [global::NUnit.Framework.TestAttribute()]
@@ -513,18 +513,18 @@ namespace Minimal.App.BDDTests.Features.Products
         }
         
         [global::NUnit.Framework.TestAttribute()]
-        [global::NUnit.Framework.DescriptionAttribute("A product with a free name is created")]
-        [global::NUnit.Framework.CategoryAttribute("integration")]
-        public async global::System.Threading.Tasks.Task AProductWithAFreeNameIsCreated()
+        [global::NUnit.Framework.DescriptionAttribute("Replaying a discontinue with the same idempotency key does not create a second re" +
+            "placement")]
+        public async global::System.Threading.Tasks.Task ReplayingADiscontinueWithTheSameIdempotencyKeyDoesNotCreateASecondReplacement()
         {
-            string[] tagsOfScenario = new string[] {
-                    "integration"};
+            string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "10";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A product with a free name is created", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Replaying a discontinue with the same idempotency key does not create a second re" +
+                    "placement", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 82
+#line 80
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -537,16 +537,105 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
+#line 81
+    await testRunner.GivenAsync("a product exists named \"Retiring Once\" with price 8.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 82
+    await testRunner.WhenAsync("I discontinue that product and name \"Retiring Once II\" priced 10.00 as its replac" +
+                        "ement using idempotency key \"29190000-0000-0000-0000-000000000001\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
 #line 83
-    await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+    await testRunner.ThenAsync("the response status is 200", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 84
-    await testRunner.WhenAsync("catalogue-ops creates the product \"Widget\" priced 9.99 SGD", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.WhenAsync("I replay the same discontinue request with idempotency key \"29190000-0000-0000-00" +
+                        "00-000000000001\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 85
-    await testRunner.ThenAsync("the response is 201", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.ThenAsync("the response status is 409", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 86
+    await testRunner.AndAsync("exactly 1 product is named \"Retiring Once II\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("Discontinuing a product without an idempotency key is rejected")]
+        public async global::System.Threading.Tasks.Task DiscontinuingAProductWithoutAnIdempotencyKeyIsRejected()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "11";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Discontinuing a product without an idempotency key is rejected", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 88
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 89
+    await testRunner.GivenAsync("a product exists named \"Unkeyed\" with price 8.00", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 90
+    await testRunner.WhenAsync("I discontinue that product and name \"Unkeyed II\" priced 10.00 as its replacement " +
+                        "without an idempotency key", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 91
+    await testRunner.ThenAsync("the response status is 400", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 92
+    await testRunner.AndAsync("exactly 0 product is named \"Unkeyed II\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::NUnit.Framework.TestAttribute()]
+        [global::NUnit.Framework.DescriptionAttribute("A product with a free name is created")]
+        [global::NUnit.Framework.CategoryAttribute("integration")]
+        public async global::System.Threading.Tasks.Task AProductWithAFreeNameIsCreated()
+        {
+            string[] tagsOfScenario = new string[] {
+                    "integration"};
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "12";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A product with a free name is created", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 99
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 7
+  await this.FeatureBackgroundAsync();
+#line hidden
+#line 100
+    await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 101
+    await testRunner.WhenAsync("catalogue-ops creates the product \"Widget\" priced 9.99 SGD", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 102
+    await testRunner.ThenAsync("the response is 201", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 103
     await testRunner.AndAsync("the product is named \"Widget\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -561,11 +650,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "11";
+            string pickleIndex = "13";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A product name that is already taken is refused", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 89
+#line 106
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -578,19 +667,19 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 90
+#line 107
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 91
+#line 108
     await testRunner.AndAsync("the product \"Widget\" priced 9.99 SGD exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 92
+#line 109
     await testRunner.WhenAsync("catalogue-ops creates the product \"Widget\" priced 12.00 SGD", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 93
+#line 110
     await testRunner.ThenAsync("the response is 409", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 94
+#line 111
     await testRunner.AndAsync("exactly 1 product is named \"Widget\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -600,8 +689,8 @@ namespace Minimal.App.BDDTests.Features.Products
         [global::NUnit.Framework.TestAttribute()]
         [global::NUnit.Framework.DescriptionAttribute("Every refusal carries the service\'s standard error body")]
         [global::NUnit.Framework.CategoryAttribute("integration")]
-        [global::NUnit.Framework.TestCaseAttribute("creates the product \"Widget\" priced 12.00 SGD", "12", null)]
-        [global::NUnit.Framework.TestCaseAttribute("deletes \"Gadget\"", "13", null)]
+        [global::NUnit.Framework.TestCaseAttribute("creates the product \"Widget\" priced 12.00 SGD", "14", null)]
+        [global::NUnit.Framework.TestCaseAttribute("deletes \"Gadget\"", "15", null)]
         public async global::System.Threading.Tasks.Task EveryRefusalCarriesTheServicesStandardErrorBody(string refusedRequest, string @__pickleIndex, string[] exampleTags)
         {
             string[] @__tags = new string[] {
@@ -617,7 +706,7 @@ namespace Minimal.App.BDDTests.Features.Products
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Every refusal carries the service\'s standard error body", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 97
+#line 114
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -630,22 +719,22 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 98
+#line 115
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 99
+#line 116
     await testRunner.AndAsync("the product \"Widget\" priced 9.99 SGD exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 100
+#line 117
     await testRunner.AndAsync("the product \"Gadget\" priced 5.00 SGD is for sale", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 101
+#line 118
     await testRunner.WhenAsync(string.Format("catalogue-ops {0}", refusedRequest), ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 102
+#line 119
     await testRunner.ThenAsync("the response body carries a trace identifier", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 103
+#line 120
     await testRunner.AndAsync("the response body carries a code naming the rule that refused", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -660,11 +749,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "14";
+            string pickleIndex = "16";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A discontinued product is deleted", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 111
+#line 128
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -677,19 +766,19 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 112
+#line 129
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 113
+#line 130
     await testRunner.AndAsync("the product \"Widget\" priced 9.99 SGD is discontinued", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 114
+#line 131
     await testRunner.WhenAsync("catalogue-ops deletes \"Widget\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 115
+#line 132
     await testRunner.ThenAsync("the response is 204", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 116
+#line 133
     await testRunner.AndAsync("\"Widget\" is gone", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -704,11 +793,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "15";
+            string pickleIndex = "17";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A product still for sale is not deleted", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 119
+#line 136
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -721,19 +810,19 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 120
+#line 137
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 121
+#line 138
     await testRunner.AndAsync("the product \"Gadget\" priced 5.00 SGD is for sale", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 122
+#line 139
     await testRunner.WhenAsync("catalogue-ops deletes \"Gadget\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 123
+#line 140
     await testRunner.ThenAsync("the response is 409", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 124
+#line 141
     await testRunner.AndAsync("\"Gadget\" still exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -743,9 +832,9 @@ namespace Minimal.App.BDDTests.Features.Products
         [global::NUnit.Framework.TestAttribute()]
         [global::NUnit.Framework.DescriptionAttribute("The delete rule refuses nothing else")]
         [global::NUnit.Framework.CategoryAttribute("integration")]
-        [global::NUnit.Framework.TestCaseAttribute("reading \"Gadget\" by id", "200", "16", null)]
-        [global::NUnit.Framework.TestCaseAttribute("approving \"Gadget\"", "200", "17", null)]
-        [global::NUnit.Framework.TestCaseAttribute("deleting the purchase order PO-1001", "200", "18", null)]
+        [global::NUnit.Framework.TestCaseAttribute("reading \"Gadget\" by id", "200", "18", null)]
+        [global::NUnit.Framework.TestCaseAttribute("approving \"Gadget\"", "200", "19", null)]
+        [global::NUnit.Framework.TestCaseAttribute("deleting the purchase order PO-1001", "200", "20", null)]
         public async global::System.Threading.Tasks.Task TheDeleteRuleRefusesNothingElse(string operation, string status, string @__pickleIndex, string[] exampleTags)
         {
             string[] @__tags = new string[] {
@@ -762,7 +851,7 @@ namespace Minimal.App.BDDTests.Features.Products
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("The delete rule refuses nothing else", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 127
+#line 144
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -775,19 +864,19 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 128
+#line 145
     await testRunner.GivenAsync("catalogue-ops holds every scope the operation needs", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 129
+#line 146
     await testRunner.AndAsync("the product \"Gadget\" priced 5.00 SGD is for sale", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 130
+#line 147
     await testRunner.AndAsync("the purchase order \"PO-1001\" for \"Contoso\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 131
+#line 148
     await testRunner.WhenAsync(string.Format("catalogue-ops calls {0}", operation), ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 132
+#line 149
     await testRunner.ThenAsync(string.Format("the response is {0}", status), ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -802,11 +891,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "19";
+            string pickleIndex = "21";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A failed command still answers as it does today", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 141
+#line 158
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -819,20 +908,20 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 142
+#line 159
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.discontinue\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 143
+#line 160
     await testRunner.AndAsync("the product \"Widget\" priced 9.99 SGD is discontinued", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 144
+#line 161
     await testRunner.WhenAsync("catalogue-ops discontinues \"Widget\" and names \"Widget III\" priced 14.00 SGD as it" +
                         "s replacement", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 145
+#line 162
     await testRunner.ThenAsync("the response is 400", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 146
+#line 163
     await testRunner.AndAsync("the response body carries a trace identifier", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -847,11 +936,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "20";
+            string pickleIndex = "22";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A request refused on its own values keeps its status", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 149
+#line 166
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -864,16 +953,16 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 150
+#line 167
     await testRunner.GivenAsync("catalogue-ops is signed in", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 151
+#line 168
     await testRunner.WhenAsync("catalogue-ops lists purchase orders with page index -1", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 152
+#line 169
     await testRunner.ThenAsync("the response is 400", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 153
+#line 170
     await testRunner.AndAsync("the response names the field it refused", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -888,11 +977,11 @@ namespace Minimal.App.BDDTests.Features.Products
             string[] tagsOfScenario = new string[] {
                     "integration"};
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "21";
+            string pickleIndex = "23";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("An attribute-declared rule is still not evaluated", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 156
+#line 173
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -905,13 +994,13 @@ namespace Minimal.App.BDDTests.Features.Products
 #line 7
   await this.FeatureBackgroundAsync();
 #line hidden
-#line 157
+#line 174
     await testRunner.GivenAsync("catalogue-ops holds the scope \"products.write\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 158
+#line 175
     await testRunner.WhenAsync("catalogue-ops creates the product \"Broken Widget\" priced -1.00 SGD", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 159
+#line 176
     await testRunner.ThenAsync("the response is 201", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }

@@ -52,11 +52,16 @@ public interface IProductsClient
         [Body] AssignSupplierReferenceRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Discontinues a product and creates its named replacement in the same transaction.</summary>
+    /// <summary>Discontinues a product and creates its named replacement in the same transaction.
+    /// <paramref name="idempotencyKey" /> is required and is sent as the <c>X-Idempotency-Key</c> header; a null
+    /// or blank key is refused before any request is sent, with an <see cref="ApiRequestException" /> whose
+    /// <see cref="Exception.InnerException" /> is the <see cref="ArgumentException" /> naming the missing
+    /// header.</summary>
     [Put("/v1/products/{id}/discontinue")]
     Task<ProductResponse> DiscontinueProductAsync(
         Guid id,
         [Body] DiscontinueProductRequest request,
+        [Header(IdempotencyKeyGuard.HeaderName)] string idempotencyKey,
         CancellationToken cancellationToken = default);
 
     /// <summary>Gets the product count and average price across every product the caller can see.</summary>

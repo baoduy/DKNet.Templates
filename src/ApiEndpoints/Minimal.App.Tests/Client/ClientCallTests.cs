@@ -136,4 +136,59 @@ public sealed class ClientCallTests(ClientApiFixture fixture) : IClassFixture<Cl
     }
 
     #endregion
+
+    #region Scenario: Discontinuing a product sends the idempotency key
+
+    private async Task<Guid> SeedProductAsync(string name)
+    {
+        using var seed = await fixture.CreateClient().PostAsJsonAsync("/v1/products", new { name, price = 12.50m });
+        seed.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var id = (await seed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        fixture.ReceivedRequests.Clear();
+        return id;
+    }
+
+    [Fact]
+    public async Task DiscontinueProduct_WithKeyDisc1_TheApiReceivesTheKey_AndTheProductIsDiscontinued()
+    {
+        await ResetAsync();
+        var id = await SeedProductAsync("Hole Punch");
+        using var provider = RegisterClient();
+        var products = provider.GetRequiredService<IProductsClient>();
+
+        var discontinued = await products.DiscontinueProductAsync(
+            id, new DiscontinueProductRequest { ReplacementName = "Hole Punch II", ReplacementPrice = 14.00m },
+            "disc-1");
+
+        var received = fixture.ReceivedRequests.ShouldHaveSingleItem();
+        received.Method.ShouldBe("PUT");
+        received.Path.ShouldBe($"/v1/products/{id}/discontinue");
+        received.IdempotencyKey.ShouldBe("disc-1");
+        discontinued.Id.ShouldBe(id);
+        discontinued.IsDiscontinued.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task DiscontinueProduct_WithNoKey_IsRefusedByTheClient_AndNoRequestReachesTheApi(string? key)
+    {
+        await ResetAsync();
+        var id = await SeedProductAsync("Tape Dispenser");
+        using var provider = RegisterClient();
+        var products = provider.GetRequiredService<IProductsClient>();
+
+        var thrown = await Record.ExceptionAsync(() => products.DiscontinueProductAsync(
+            id, new DiscontinueProductRequest { ReplacementName = "Tape Dispenser II", ReplacementPrice = 9.00m },
+            key!));
+
+        var refusal = thrown.ShouldBeOfType<ApiRequestException>().InnerException.ShouldBeOfType<ArgumentException>();
+        refusal.Message.ShouldBe("An idempotency key is required: pass a non-blank value for the X-Idempotency-Key header.");
+        fixture.ReceivedRequests.ShouldBeEmpty();
+        using var stored = await fixture.CreateClient().GetAsync($"/v1/products/{id}");
+        (await stored.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("isDiscontinued").GetBoolean().ShouldBeFalse();
+    }
+
+    #endregion
 }

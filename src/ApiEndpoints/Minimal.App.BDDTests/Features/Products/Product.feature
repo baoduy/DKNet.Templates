@@ -74,6 +74,23 @@ Feature: Product CRUD lifecycle (automated sample)
     When I discontinue that product and name "Retiring Twice III" priced 10.00 as its replacement
     Then the response status is 400
 
+  # DRK-2919: discontinuing writes two aggregates (the product and its new replacement), so a retried
+  # request must not run twice — the route requires an X-Idempotency-Key and answers a replayed key with 409.
+
+  Scenario: Replaying a discontinue with the same idempotency key does not create a second replacement
+    Given a product exists named "Retiring Once" with price 8.00
+    When I discontinue that product and name "Retiring Once II" priced 10.00 as its replacement using idempotency key "29190000-0000-0000-0000-000000000001"
+    Then the response status is 200
+    When I replay the same discontinue request with idempotency key "29190000-0000-0000-0000-000000000001"
+    Then the response status is 409
+    And exactly 1 product is named "Retiring Once II"
+
+  Scenario: Discontinuing a product without an idempotency key is rejected
+    Given a product exists named "Unkeyed" with price 8.00
+    When I discontinue that product and name "Unkeyed II" priced 10.00 as its replacement without an idempotency key
+    Then the response status is 400
+    And exactly 0 product is named "Unkeyed II"
+
   # DRK-1410 §5: preconditions read stored product data before a generated route accepts a request —
   # a create refuses a name already taken, a delete refuses a product still for sale — both answered 409
   # through the one shared error-response body.
