@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Scope
-- The solution is centered on `ApiEndpoints/` (six `Minimal.*` projects) with the solution file at the solution root. Every path below is relative to that root.
+- The solution is centered on `ApiEndpoints/` (seven `Minimal.*` projects) with the solution file at the solution root. Every path below is relative to that root.
 - Prefer code-verified patterns in this guide over older README statements when they differ.
 
 ## Architecture at a glance
@@ -9,6 +9,7 @@
 - Middleware/service composition is orchestrated by `Minimal.Api/Configs/AppConfig.cs` and `Minimal.Api/Configs/ServiceConfigs.cs`.
 - Layer boundaries are strict: `Api` -> `AppServices` -> `Domains`, with infra wiring from `Minimal.Infra/Extensions/InfraSetup.cs`.
 - `Minimal.AppHost/AppHost.cs` is Aspire host orchestration (Redis + PostgreSQL + API project), not business logic.
+- `ApiEndpoints/Minimal.Client/` holds typed Refit clients for the two sample APIs (`IProductsClient`, `IPurchaseOrdersClient`, wire contracts under `Contracts/`), registered by `services.AddApiClient(baseAddress, handlerFactory?)` from `ApiClientServiceCollectionExtensions.cs`. It references no other `Minimal.*` project and attaches no credential itself: pass your own `DelegatingHandler` through `handlerFactory`. Idempotent writes take the key as an `[Header("X-Idempotency-Key")]` method parameter; `IdempotencyKeyGuard` does not create the key, it refuses a call with a null or blank key before the request leaves the process.
 - Persistence uses EF Core with auto model config and seeding (`UseAutoConfigModel`, `UseAutoDataSeeding`) in `InfraSetup.AddInfraServices` **and** in `InfraMigration.MigrateDb` — both context-construction paths must wire seeding, or seed data never appears over HTTP depending on which startup path runs.
 
 ## Two worked feature patterns — pick one before copying
