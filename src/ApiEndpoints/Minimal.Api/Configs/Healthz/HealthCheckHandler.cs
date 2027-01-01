@@ -10,20 +10,9 @@ internal sealed class HealthCheckHandler(ILogger<HealthCheckHandler> logger) : I
         CancellationToken cancellationToken = default)
     {
         // Perform basic health check - this is a template implementation
-        var healthCheckResultHealthy = true;
-
-        if (healthCheckResultHealthy)
-        {
-            var goodms = "TEMP Services is in GOOD health";
-            logger.LogInformation(goodms);
-
-            return Task.FromResult(HealthCheckResult.Healthy(goodms));
-        }
-
-        var ms = "TEMP Services is in BAD health";
-        logger.LogInformation(ms);
-
-        return Task.FromResult(HealthCheckResult.Unhealthy(ms));
+        const string message = "TEMP Services is in GOOD health";
+        logger.LogInformation(message);
+        return Task.FromResult(HealthCheckResult.Healthy(message));
     }
 
     #endregion
