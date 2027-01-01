@@ -1,4 +1,5 @@
 using DKNet.AspCore.Extensions.Responses;
+using DKNet.AspCore.Idempotency;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Minimal.AppServices.AutomatedSample.V1;
@@ -68,6 +69,7 @@ internal sealed class ProductV1Endpoint : IEndpointConfig
         // An operation that writes more than one aggregate in one transaction cannot be generated:
         // discontinuing a product also creates its named replacement, so this route is hand-written and
         // dropped from the generated block above by name rather than left to the generator.
+        // It requires an idempotency key because a retried call would insert a second replacement.
         var discontinue = group.MapPut("{id:guid}/discontinue", async (
                 Guid id,
                 DiscontinueProductCommand req,
@@ -77,8 +79,12 @@ internal sealed class ProductV1Endpoint : IEndpointConfig
                 var result = await bus.Send(req with { Id = id }, cancellationToken: ct);
                 return result.Response();
             })
+            .RequiredIdempotentKey()
             .Produces<ProductDto>()
-            .WithDescription("Discontinue a product and create its named replacement in the same transaction.");
+            .WithDescription(
+                "Discontinue a product and create its named replacement in the same transaction. " +
+                "<br/><br/> Note: Idempotency key is required in the header. <br/>" +
+                "X-Idempotency-Key: {IdempotencyKey} <br/>");
 
         // A PUT like Update and AssignSupplierReference, but with its own scope — the group's PUT
         // declaration cannot separate the three, so this one names its policy explicitly.

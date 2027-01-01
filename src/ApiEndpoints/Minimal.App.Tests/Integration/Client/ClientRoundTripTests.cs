@@ -67,7 +67,8 @@ public sealed class ClientRoundTripTests(ClientApiFixture fixture) : IClassFixtu
         page.TotalItemCount.ShouldBe(1);
 
         var discontinued = await products.DiscontinueProductAsync(
-            created.Id, new DiscontinueProductRequest { ReplacementName = "Stapler II", ReplacementPrice = 16.00m });
+            created.Id, new DiscontinueProductRequest { ReplacementName = "Stapler II", ReplacementPrice = 16.00m },
+            Guid.NewGuid().ToString());
         discontinued.Id.ShouldBe(created.Id);
         discontinued.IsDiscontinued.ShouldBeTrue();
         var replacement = (await products.ListProductsAsync(new ProductListQuery { Filter = ["name:Equal:Stapler II"] }))
