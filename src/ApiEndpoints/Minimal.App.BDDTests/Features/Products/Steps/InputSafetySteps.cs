@@ -78,10 +78,9 @@ public sealed class InputSafetySteps(
                     new { supplierReferenceCode = value });
                 break;
             case "a \"Widget\" discontinue":
-                state.Response = await client.PutAsJsonAsync(
-                    $"/v1/products/{productSteps.GetIdByName("Widget")}/discontinue",
-                    new { replacementName = value, replacementPrice = 10.00m });
-                break;
+                await productSteps.DiscontinueAsync(
+                    productSteps.GetIdByName("Widget"), value, 10.00m, Guid.NewGuid().ToString());
+                return;
             default:
                 throw new ArgumentException($"Unknown request: {request}", nameof(request));
         }

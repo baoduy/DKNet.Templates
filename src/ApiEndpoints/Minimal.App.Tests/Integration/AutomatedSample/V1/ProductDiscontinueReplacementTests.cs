@@ -15,6 +15,10 @@ public sealed class ProductDiscontinueReplacementTests(AuthOnApiFixture fixture)
 {
     private const string TestScopesHeaderName = "X-Test-Scopes";
 
+    // DRK-2919: the discontinue route requires one; every call sends a fresh key so each test's status comes
+    // from the rule it names, not from a missing header.
+    private const string IdempotencyKeyHeaderName = "X-Idempotency-Key";
+
     [Fact]
     public async Task Discontinuing_AProduct_AlsoCreatesItsReplacement()
     {
@@ -25,6 +29,7 @@ public sealed class ProductDiscontinueReplacementTests(AuthOnApiFixture fixture)
         using var request = WithScope(
             HttpMethod.Put, $"/v1/products/{widget.Id}/discontinue", "products.discontinue",
             new { replacementName = "Widget II", replacementPrice = 12.00m });
+        request.Headers.Add(IdempotencyKeyHeaderName, Guid.NewGuid().ToString());
         using var response = await client.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -52,6 +57,7 @@ public sealed class ProductDiscontinueReplacementTests(AuthOnApiFixture fixture)
 
         using var request = WithScope(
             HttpMethod.Put, $"/v1/products/{widget.Id}/discontinue", "products.discontinue", new { });
+        request.Headers.Add(IdempotencyKeyHeaderName, Guid.NewGuid().ToString());
         using var response = await client.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -71,6 +77,7 @@ public sealed class ProductDiscontinueReplacementTests(AuthOnApiFixture fixture)
         using var request = WithScope(
             HttpMethod.Put, $"/v1/products/{widget.Id}/discontinue", "products.write",
             new { replacementName = "Widget II", replacementPrice = 12.00m });
+        request.Headers.Add(IdempotencyKeyHeaderName, Guid.NewGuid().ToString());
         using var response = await client.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

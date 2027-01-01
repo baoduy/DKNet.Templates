@@ -146,6 +146,8 @@ public sealed class ProductScopeAuthorizationTests(AuthOnApiFixture fixture) : I
         using var discontinueRequest = WithScope(
             HttpMethod.Put, $"/v1/products/{productId}/discontinue", TestAuthHandler.DefaultScopes,
             new { replacementName = "Kept Delete Replacement", replacementPrice = 1.00m });
+        // DRK-2919: the discontinue route requires an X-Idempotency-Key.
+        discontinueRequest.Headers.Add("X-Idempotency-Key", Guid.NewGuid().ToString());
         using var discontinueResponse = await client.SendAsync(discontinueRequest);
         discontinueResponse.EnsureSuccessStatusCode();
 
