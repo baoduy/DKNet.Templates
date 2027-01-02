@@ -11,6 +11,9 @@ jobs:
     name: Build and test (${{ matrix.configuration }})
     runs-on: ubuntu-latest
 
+    env:
+      SONAR_SCAN: ${{ matrix.configuration == 'Release' && (github.event_name == 'push' || github.base_ref == 'dev') }}
+
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -28,10 +33,30 @@ jobs:
       - name: Restore
         run: dotnet restore DKNet.Templates.slnx
 
+      - name: Install SonarScanner
+        if: env.SONAR_SCAN == 'true'
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Begin SonarCloud analysis
+        if: env.SONAR_SCAN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >-
+          dotnet sonarscanner begin
+          /k:"baoduy_DKNet.Templates"
+          /o:"baoduy2412"
+          /d:sonar.host.url="https://sonarcloud.io"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.projectBaseDir="$GITHUB_WORKSPACE"
+          /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
+
       - name: Build
         run: dotnet build DKNet.Templates.slnx -c ${{ matrix.configuration }} --no-restore
 
       - name: Test
+        env:
+          # Scaffold tests build temporary projects; keep those child builds out of the analysis.
+          SonarQubeExclude: "true"
         run: >-
           dotnet test DKNet.Templates.slnx
           -c ${{ matrix.configuration }}
@@ -39,6 +64,13 @@ jobs:
           --settings src/coverage.runsettings
           --collect:"XPlat Code Coverage"
           --logger "trx;LogFileName=test-results.trx"
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura
+
+      - name: End SonarCloud analysis
+        if: env.SONAR_SCAN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
       - name: Upload test results
         if: always()
